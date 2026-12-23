@@ -18,6 +18,7 @@ import { createApp } from "./app.ts";
 import type { Actor } from "./audit.ts";
 import { startThread } from "./comments.ts";
 import { type Database, openDatabase } from "./database.ts";
+import { acceptSuggestion, listSuggestions } from "./glossary.ts";
 import {
   approveRevision,
   discardDraft,
@@ -122,12 +123,14 @@ test("mcp.TOOLS.1: only a working agent token gets in, and no tool approves", as
   const { tools } = await client.listTools();
   expect(tools.map((tool) => tool.name).sort()).toEqual([
     "declare_patch",
+    "get_glossary",
     "get_plan",
     "list_comments",
     "propose_revision",
     "reply_comment",
     "search_plans",
     "start_plan",
+    "suggest_term",
   ]);
   await expect(connect("wrong")).rejects.toThrow();
   const other = await createAgentToken(db, me, "Other");
@@ -283,6 +286,28 @@ test("mcp.TOOLS.1: comments can be read and answered", async () => {
     { author: "You", text: "Why this one?" },
     { author: "Claude Code", text: "It keeps the order." },
   ]);
+});
+
+test("glossary.AGENT.1: a suggested term counts once a person accepts it", async () => {
+  const projectId = await newProject();
+  const topic = { term: "Topic", meaning: "A stream.", otherNames: ["Topics"] };
+  const suggest = (entry: object) =>
+    call("suggest_term", { projectId, ...entry });
+  const terms = async () => (await call("get_glossary", { projectId })).terms;
+  expect(await suggest(topic)).toMatchObject({ suggested: true });
+  expect(await terms()).toEqual([]);
+  expect((await suggest({ ...topic, term: "topics" })).refused).toContain(
+    "otherNames.0",
+  );
+  expect((await suggest({ term: "TOPICS", meaning: "x" })).refused).toContain(
+    "already suggested",
+  );
+  const [waiting] = await listSuggestions(db, projectId);
+  expect(waiting).toMatchObject({ ...topic, suggestedBy: "Claude Code" });
+  await acceptSuggestion(db, me, waiting?.id ?? "");
+  expect(await terms()).toEqual([topic]);
+  expect(await listSuggestions(db, projectId)).toEqual([]);
+  expect((await suggest(topic)).refused).toContain("It means: A stream.");
 });
 
 test("mcp.TOOLS.1: declare_patch allows edits until the next commit", async () => {

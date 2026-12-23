@@ -11,8 +11,11 @@ import { type Actor, change, listEvents } from "./audit.ts";
 import { replyToThread, resolveThread, startThread } from "./comments.ts";
 import type { Database } from "./database.ts";
 import {
+  acceptSuggestion,
   addTerm,
   deleteTerm,
+  dismissSuggestion,
+  listSuggestions,
   listTerms,
   termHistory,
   updateTerm,
@@ -289,6 +292,20 @@ export function createApp({ db, personId, hosts, secret, signer }: AppOptions) {
       await deleteTerm(db, c.get("actor"), idOf(c, "term"), version),
     );
   });
+
+  // glossary.AGENT.1
+  app.get("/api/projects/:id/suggestions", async (c) =>
+    c.json(await listSuggestions(db, idOf(c, "project"))),
+  );
+  app.post("/api/suggestions/:id/accept", async (c) =>
+    c.json(
+      await acceptSuggestion(db, c.get("actor"), idOf(c, "suggestion")),
+      201,
+    ),
+  );
+  app.delete("/api/suggestions/:id", async (c) =>
+    c.json(await dismissSuggestion(db, c.get("actor"), idOf(c, "suggestion"))),
+  );
 
   app.all("/api/*", () => {
     throw notFound("address");

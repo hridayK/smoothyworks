@@ -233,6 +233,26 @@ export const sessions = pgTable("sessions", {
   expiresAt: timestamp({ withTimezone: true }).notNull(),
 });
 
+// glossary.AGENT.1
+/** Terms from agents. A row leaves when a person accepts or dismisses it. */
+export const glossarySuggestions = pgTable(
+  "glossary_suggestions",
+  {
+    id: id(),
+    projectId: uuid()
+      .notNull()
+      .references(() => projects.id),
+    agentId: uuid()
+      .notNull()
+      .references(() => agentTokens.id),
+    term: text().notNull(),
+    meaning: text().notNull(),
+    otherNames: json().$type<string[]>().notNull(),
+    createdAt: createdAt(),
+  },
+  (table) => [index().on(table.projectId)],
+);
+
 // auth.AGENT.1
 export const agentTokens = pgTable("agent_tokens", {
   id: id(),

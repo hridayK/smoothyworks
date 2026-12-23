@@ -43,6 +43,13 @@
       "when": 1798032704496,
       "tag": "0005_agent_work",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798032805048,
+      "tag": "0006_term_suggestions",
+      "breakpoints": true
     }
   ]
 }

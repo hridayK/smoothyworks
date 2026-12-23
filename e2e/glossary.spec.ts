@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { nodes, open } from "./helpers.ts";
+import { callTool } from "./signIn.ts";
 
 const panel = (page: Page) =>
   page.getByRole("complementary", { name: "Glossary" });
@@ -88,4 +89,39 @@ test("glossary.VIEW.1: terms can be searched, edited and deleted", async ({
   page.on("dialog", (dialog) => dialog.accept());
   await panel(page).getByRole("button", { name: "Delete" }).click();
   await expect(panel(page)).toContainText("Nothing matches this search.");
+});
+
+test("glossary.AGENT.1: a suggestion explains nothing until it is accepted", async ({
+  page,
+  baseURL,
+}) => {
+  await open(page);
+  const id = page.url().split("/").pop();
+  const view = await (await page.request.get(`/api/plans/${id}`)).json();
+  const suggest = (term: string, meaning: string) =>
+    callTool(baseURL ?? "", "suggest_term", {
+      projectId: view.project.id,
+      term,
+      meaning,
+    });
+  await suggest("Kafka", "Stores messages in order.");
+  await suggest("Queue", "A list.");
+  await page.reload();
+
+  const word = page
+    .getByRole("complementary", { name: "Details" })
+    .getByRole("button", { name: "Kafka", exact: true });
+  const button = page.getByRole("button", { name: "Glossary, 2 suggested" });
+  await expect(button).toBeVisible();
+  await expect(word).toHaveCount(0);
+  await button.click();
+  const waiting = panel(page).getByRole("region", { name: "Suggested terms" });
+  await expect(waiting).toContainText("From Claude Code");
+  await waiting.getByRole("button", { name: "Dismiss Queue" }).click();
+  await expect(waiting).not.toContainText("A list.");
+  await waiting.getByRole("button", { name: "Accept Kafka" }).click();
+  await expect(waiting).toHaveCount(0);
+  await expect(panel(page)).toContainText("Stores messages in order.");
+  await page.getByRole("button", { name: "Glossary" }).click();
+  await expect(word.first()).toBeVisible();
 });

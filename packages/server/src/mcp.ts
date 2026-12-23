@@ -4,11 +4,13 @@ import {
   FEATURE_PATTERN,
   PRODUCT_NAME,
   proposalShape,
+  termSchema,
 } from "@planner/schema";
 import { z } from "zod";
 import type { Actor } from "./audit.ts";
 import { listThreads, replyToThread } from "./comments.ts";
 import type { Database } from "./database.ts";
+import { listTerms, suggestTerm } from "./glossary.ts";
 import { proposeRevision, readPlan } from "./plans.ts";
 import { Problem } from "./problem.ts";
 import { searchPlans } from "./search.ts";
@@ -258,6 +260,57 @@ function serverFor(actor: Actor, { db, linkTo }: Options) {
       answer(async () => {
         await declarePatch(db, actor, input);
         return { allowed: true, until: "the next commit on this branch" };
+      }),
+  );
+
+  // glossary.AGENT.1
+  server.registerTool(
+    "get_glossary",
+    {
+      description:
+        "Read what the words of this project mean. Call this before you draft a plan, and use these words in it.",
+      inputSchema: z.strictObject({ projectId }),
+      annotations: reads,
+    },
+    ({ projectId }) =>
+      answer(async () => ({
+        terms: (await listTerms(db, projectId)).map(
+          ({ term, meaning, otherNames }) => ({ term, meaning, otherNames }),
+        ),
+      })),
+  );
+
+  server.registerTool(
+    "suggest_term",
+    {
+      description:
+        "Suggest a word for the glossary that may be unclear on a first read. It is added only when a person accepts it.",
+      inputSchema: z.strictObject({
+        projectId,
+        term: words,
+        meaning: words.describe("One or two plain sentences."),
+        otherNames: z
+          .array(words)
+          .default([])
+          .describe("Other words for the same thing, such as plurals."),
+      }),
+      annotations: adds,
+    },
+    ({ projectId, ...input }) =>
+      answer(async () => {
+        const entry = termSchema.safeParse(input);
+        if (!entry.success) {
+          throw new Problem(400, {
+            code: "invalid",
+            message: "The term was not suggested.",
+            errors: entry.error.issues.map(({ path, message }) => ({
+              path: path.join("."),
+              message,
+            })),
+          });
+        }
+        await suggestTerm(db, actor, projectId, entry.data);
+        return { suggested: true, next: "A person decides whether to add it." };
       }),
   );
 

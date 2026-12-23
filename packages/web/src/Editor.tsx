@@ -1,4 +1,9 @@
-import type { GlossaryTerm, PlanView, RevisionSummary } from "@planner/schema";
+import type {
+  GlossaryTerm,
+  PlanView,
+  RevisionSummary,
+  TermSuggestion,
+} from "@planner/schema";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useReactFlow } from "@xyflow/react";
 import { useEffect, useState, useSyncExternalStore } from "react";
@@ -33,6 +38,7 @@ type EditorProps = {
 };
 
 const NO_TERMS: GlossaryTerm[] = [];
+const NO_SUGGESTIONS: TermSuggestion[] = [];
 
 const SAVE_LABEL: Record<SaveStatus, string> = {
   saved: "Saved",
@@ -77,6 +83,10 @@ export function Editor({ view, onReload }: EditorProps) {
   const { data: terms = NO_TERMS } = useQuery({
     queryKey: ["glossary", projectId],
     queryFn: () => api.glossary(projectId),
+  });
+  const { data: suggestions = NO_SUGGESTIONS } = useQuery({
+    queryKey: ["glossary", projectId, "suggestions"],
+    queryFn: () => api.suggestions(projectId),
   });
   const [selected, setSelected] = useState<Target | null>(null);
   const [focus, setFocus] = useState<Target | null>(null);
@@ -247,6 +257,7 @@ export function Editor({ view, onReload }: EditorProps) {
           onClick={() => setShowGlossary(!showGlossary)}
         >
           Glossary
+          {suggestions.length > 0 && `, ${suggestions.length} suggested`}
         </Button>
         {view.revisions.length > 0 && (
           <Button
@@ -317,12 +328,15 @@ export function Editor({ view, onReload }: EditorProps) {
             {showGlossary ? (
               <GlossaryPanel
                 terms={terms}
+                suggestions={suggestions}
                 actions={{
                   add: (entry) => attempt(() => api.addTerm(projectId, entry)),
                   update: ({ id, version }, entry) =>
                     attempt(() => api.updateTerm(id, version, entry)),
                   remove: ({ id, version }) =>
                     attempt(() => api.deleteTerm(id, version)),
+                  accept: ({ id }) => attempt(() => api.acceptTerm(id)),
+                  dismiss: ({ id }) => attempt(() => api.dismissTerm(id)),
                 }}
               />
             ) : (
