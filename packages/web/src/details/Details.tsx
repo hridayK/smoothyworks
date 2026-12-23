@@ -1,5 +1,11 @@
-import { NODE_TYPES, type NodeType, type Plan } from "@planner/schema";
+import {
+  NODE_TYPES,
+  type NodeType,
+  type Plan,
+  type Thread,
+} from "@planner/schema";
 import { NODE_KINDS } from "../canvas/nodeKinds.tsx";
+import { Comments } from "../comments/Comments.tsx";
 import {
   addLink,
   canConnect,
@@ -19,6 +25,8 @@ type DetailsProps = {
   selected: Target | null;
   onSelect: (target: Target | null) => void;
   onEdit: (change: (plan: Plan) => Plan) => void;
+  threads: Thread[];
+  onComment: (change: (threads: Thread[]) => Thread[]) => void;
 };
 
 /** The right-hand panel, for whatever is selected on the canvas. */
@@ -31,6 +39,13 @@ export function Details(props: DetailsProps) {
       key={selected ? `${selected.kind}:${selected.id}` : "plan"}
     >
       <Content {...props} />
+      {selected && (
+        <Comments
+          target={selected}
+          threads={props.threads}
+          onChange={props.onComment}
+        />
+      )}
     </aside>
   );
 }

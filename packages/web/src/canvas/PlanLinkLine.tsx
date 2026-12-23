@@ -6,9 +6,10 @@ import {
   type EdgeProps,
   getBezierPath,
 } from "@xyflow/react";
+import { CommentCount } from "../comments/CommentCount.tsx";
 
 export type PlanFlowEdge = Edge<
-  { link: PlanLink; onSelectLink: (linkId: string) => void },
+  { link: PlanLink; onSelectLink: (linkId: string) => void; comments: number },
   "plan"
 >;
 
@@ -17,6 +18,7 @@ export function PlanLinkLine(props: EdgeProps<PlanFlowEdge>) {
   const [path, labelX, labelY] = getBezierPath(props);
   const label = data?.link.label;
   const onSelectLink = data?.onSelectLink;
+  const comments = data?.comments ?? 0;
   return (
     <>
       <BaseEdge
@@ -28,7 +30,7 @@ export function PlanLinkLine(props: EdgeProps<PlanFlowEdge>) {
             : "stroke-stone-400! stroke-[1.5]! dark:stroke-stone-500!"
         }
       />
-      {label && (
+      {(label || comments > 0) && (
         <EdgeLabelRenderer>
           <button
             type="button"
@@ -40,7 +42,7 @@ export function PlanLinkLine(props: EdgeProps<PlanFlowEdge>) {
               transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)`,
             }}
           >
-            {label}
+            {label} <CommentCount count={comments} />
           </button>
         </EdgeLabelRenderer>
       )}

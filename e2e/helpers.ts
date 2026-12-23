@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import type { Plan } from "../packages/schema/src/index.ts";
+import { type Plan, PRODUCT_NAME } from "../packages/schema/src/index.ts";
 
 export const nodes = (page: Page) => page.locator(".react-flow__node");
 
@@ -32,13 +32,13 @@ export async function overlaps(page: Page): Promise<string[]> {
   });
 }
 
-/** Makes the app open this plan in place of the example. */
+/** Makes the app open this plan, as if it had been saved in the browser. */
 export async function openPlan(page: Page, plan: Plan) {
-  await page.route("**/notifications.json*", (route) =>
-    route.fulfill({
-      contentType: "text/javascript",
-      body: `export default ${JSON.stringify(plan)}`,
-    }),
+  await page.addInitScript(
+    ([key, saved]) => {
+      if (!localStorage.getItem(key)) localStorage.setItem(key, saved);
+    },
+    [`${PRODUCT_NAME}.plan`, JSON.stringify({ plan, comments: [] })] as const,
   );
   await open(page, plan.nodes.length);
 }

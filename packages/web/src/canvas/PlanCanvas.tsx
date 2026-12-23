@@ -1,4 +1,4 @@
-import type { Plan } from "@planner/schema";
+import type { Plan, Thread } from "@planner/schema";
 import {
   Background,
   Controls,
@@ -10,6 +10,7 @@ import {
   useReactFlow,
 } from "@xyflow/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { openCount } from "../comments/threads.ts";
 import { isTarget, type Target } from "../target.ts";
 import { makeRoom, type Point, positionsOf } from "./layout.ts";
 import { type PlanFlowEdge, PlanLinkLine } from "./PlanLinkLine.tsx";
@@ -29,6 +30,7 @@ type Size = { width: number; height: number };
 
 export type PlanCanvasProps = {
   plan: Plan;
+  threads: Thread[];
   selected: Target | null;
   onSelect: (target: Target | null) => void;
   /** Set to a new object to bring that item to the centre. */
@@ -41,6 +43,7 @@ export type PlanCanvasProps = {
 // canvas.VIEW.1
 export function PlanCanvas({
   plan,
+  threads,
   selected,
   onSelect,
   focus,
@@ -85,6 +88,9 @@ export function PlanCanvas({
     () =>
       plan.nodes.map((node): PlanFlowNode => {
         const measured = sizes[node.id];
+        const steps = plan.steps.filter(
+          (step) => step.nodeId === node.id && !step.retired,
+        );
         return {
           id: node.id,
           type: "plan",
@@ -94,8 +100,10 @@ export function PlanCanvas({
           },
           data: {
             node,
-            steps: plan.steps.filter(
-              (step) => step.nodeId === node.id && !step.retired,
+            steps,
+            nodeComments: openCount(threads, "node", node.id),
+            stepComments: Object.fromEntries(
+              steps.map(({ id }) => [id, openCount(threads, "step", id)]),
             ),
             expanded: expanded.has(node.id),
             onToggle,
@@ -108,6 +116,7 @@ export function PlanCanvas({
       }),
     [
       plan,
+      threads,
       sizes,
       shown,
       drag,
@@ -127,12 +136,16 @@ export function PlanCanvas({
           type: "plan",
           source: link.from,
           target: link.to,
-          data: { link, onSelectLink },
+          data: {
+            link,
+            onSelectLink,
+            comments: openCount(threads, "link", link.id),
+          },
           selected: isTarget(selected, "link", link.id),
           markerEnd,
         }),
       ),
-    [plan.links, selected, onSelectLink],
+    [plan.links, threads, selected, onSelectLink],
   );
 
   // canvas.OUTLINE.1

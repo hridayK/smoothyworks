@@ -1,5 +1,6 @@
-/** One thing on the canvas that can be selected, centred or commented on. */
-export type Target = { kind: "node" | "link" | "step"; id: string };
+import type { Target } from "@planner/schema";
+
+export type { Target };
 
 export function isTarget(
   target: Target | null,

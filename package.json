@@ -8,6 +8,7 @@
     "node": ">=26"
   },
   "scripts": {
+    "dev": "pnpm --filter @planner/web dev",
     "check": "pnpm run \"/^check:/\"",
     "check:types": "tsc --noEmit && pnpm -r run typecheck",
     "check:lint": "biome check --error-on-warnings .",

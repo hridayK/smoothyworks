@@ -1,5 +1,6 @@
 import type { PlanNode, PlanStep } from "@planner/schema";
 import { Handle, type Node, type NodeProps, Position } from "@xyflow/react";
+import { CommentCount } from "../comments/CommentCount.tsx";
 import { NODE_KINDS, NodeIcon } from "./nodeKinds.tsx";
 
 export type PlanFlowNode = Node<
@@ -10,6 +11,9 @@ export type PlanFlowNode = Node<
     onToggle: (nodeId: string) => void;
     selectedStep: string | null;
     onSelectStep: (stepId: string) => void;
+    /** Open comment threads, by step ID, and on the node itself. */
+    stepComments: Record<string, number>;
+    nodeComments: number;
   },
   "plan"
 >;
@@ -20,6 +24,11 @@ export function stepCount(count: number): string {
 
 export function PlanNodeCard({ data, selected }: NodeProps<PlanFlowNode>) {
   const { node, steps, expanded, onToggle, selectedStep, onSelectStep } = data;
+  const { stepComments, nodeComments } = data;
+  const allComments = Object.values(stepComments).reduce(
+    (sum, count) => sum + count,
+    nodeComments,
+  );
   return (
     <div
       className={`w-80 rounded-xl border bg-white shadow-sm dark:bg-stone-900 ${
@@ -43,6 +52,7 @@ export function PlanNodeCard({ data, selected }: NodeProps<PlanFlowNode>) {
             {NODE_KINDS[node.type].label} · {stepCount(steps.length)}
           </div>
         </div>
+        <CommentCount count={allComments} />
         <button
           type="button"
           className="nodrag flex size-8 shrink-0 items-center justify-center rounded-md text-stone-600 hover:bg-stone-100 dark:text-stone-400 dark:hover:bg-stone-800"
@@ -85,8 +95,9 @@ export function PlanNodeCard({ data, selected }: NodeProps<PlanFlowNode>) {
                     onSelectStep(step.id);
                   }}
                 >
-                  <span className="block font-mono text-xs text-stone-600 dark:text-stone-400">
+                  <span className="flex items-center justify-between gap-2 font-mono text-xs text-stone-600 dark:text-stone-400">
                     {step.id}
+                    <CommentCount count={stepComments[step.id] ?? 0} />
                   </span>
                   <span className="block text-sm">{step.text}</span>
                 </button>
