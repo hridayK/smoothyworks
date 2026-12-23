@@ -1,7 +1,7 @@
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
-import { PRODUCT_NAME } from "@planner/schema";
+import { PRODUCT_NAME } from "@planner/schema/product";
 
 type Owner = { pid: number; url: string | null } & Partial<
   Omit<Running, "url">

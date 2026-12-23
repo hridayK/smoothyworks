@@ -1,4 +1,4 @@
-import { PRODUCT_NAME, signInPath } from "@planner/schema";
+import { PRODUCT_NAME, signInPath } from "@planner/schema/product";
 import { dataFolder, findRunning, type Running } from "@planner/server";
 
 /** Asks the running server, which is the only one that can use the data. */

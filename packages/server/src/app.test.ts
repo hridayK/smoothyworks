@@ -535,6 +535,12 @@ const writes: Record<
     path: () => "/api/local/sign-in-link",
     headers: local,
   },
+  "POST /api/local/projects": {
+    action: "project.create",
+    path: () => "/api/local/projects",
+    body: () => ({ name: "Cloned", id: crypto.randomUUID() }),
+    headers: local,
+  },
   "POST /api/local/tokens": {
     action: "token.create",
     path: () => "/api/local/tokens",

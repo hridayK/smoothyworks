@@ -160,6 +160,13 @@ export function createApp({ db, personId, hosts, secret, signer }: AppOptions) {
     c.json(await revokeAgentToken(db, local, idOf(c, "active token"))),
   );
 
+  // agent.INIT.1
+  app.get("/api/local/projects", async (c) => c.json(await listProjects(db)));
+  app.post("/api/local/projects", async (c) => {
+    const { name, id } = await read(c, requests.newProject);
+    return c.json(await createProject(db, local, name, id), 201);
+  });
+
   // agent.HOOK.1
   app.get("/api/local/may-edit", async (c) => {
     const place = requests.mayEdit.safeParse(c.req.query());

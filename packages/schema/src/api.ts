@@ -35,6 +35,8 @@ export const requests = {
     branch: words,
     commit: words,
   }),
+  /** The ID comes from a repository that was connected on another computer. */
+  newProject: z.strictObject({ name: words, id: z.uuid().optional() }),
   signIn: z.strictObject({ token: z.string() }),
   newTerm: termSchema,
   editTerm: z.strictObject({ version, entry: termSchema }),
@@ -48,9 +50,6 @@ export type AgentToken = {
   createdAt: string;
   revokedAt: string | null;
 };
-
-/** Where a browser goes to sign in. The token stays out of server logs. */
-export const signInPath = (token: string) => `/sign-in#${token}`;
 
 export type PlanSummary = {
   id: string;

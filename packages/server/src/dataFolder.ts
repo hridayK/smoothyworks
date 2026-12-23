@@ -1,6 +1,6 @@
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { PRODUCT_NAME } from "@planner/schema";
+import { PRODUCT_NAME } from "@planner/schema/product";
 
 /** Where this computer keeps app data. PLANNER_DATA_DIR overrides it. */
 export function dataFolder(
