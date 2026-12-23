@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { type Plan, type PlanError, planSchema } from "./plan.ts";
 
-const targetSchema = z.strictObject({
+export const targetSchema = z.strictObject({
   kind: z.enum(["node", "link", "step"]),
   id: z.string().min(1),
 });
@@ -20,7 +20,7 @@ const threadSchema = z.strictObject({
   comments: z.array(commentSchema).min(1),
 });
 
-const planFileSchema = z.strictObject({
+export const planFileSchema = z.strictObject({
   plan: planSchema,
   comments: z.array(threadSchema),
 });
