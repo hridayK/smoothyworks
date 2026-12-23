@@ -12,6 +12,17 @@ type Options = {
   retryDelay?: number;
 };
 
+/** The last save of each plan that was left, which may still be under way. */
+const leaving = new Map<string, Promise<unknown>>();
+
+/** Saves what is left of a plan while another page opens. */
+export function saveOnLeaving(planId: string, saver: DraftSaver) {
+  leaving.set(planId, saver.flush());
+}
+
+/** Waits for that save, so coming back never shows the draft before it. */
+export const leftBehind = (planId: string) => leaving.get(planId);
+
 // server.API.1
 /**
  * Saves a draft as it changes, one request at a time. Each save names the

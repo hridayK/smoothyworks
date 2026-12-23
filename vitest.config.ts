@@ -2,9 +2,10 @@ import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   test: {
-    // Opening a database takes a second or two on a busy computer.
-    testTimeout: 20_000,
-    hookTimeout: 20_000,
+    // Making a database on disk takes six seconds, and much longer while the
+    // browser tests run too. These limits only stop a test that hangs.
+    testTimeout: 60_000,
+    hookTimeout: 60_000,
     include: ["{packages,apps}/*/src/**/*.test.{ts,tsx}", "tests/**/*.test.ts"],
   },
 });

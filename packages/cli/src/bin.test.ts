@@ -27,8 +27,7 @@ beforeAll(async () => {
     });
     server.once("exit", () => reject(new Error(`It stopped: ${printed}`)));
   });
-  // It makes a database on disk, which is slow while other tests do the same.
-}, 60_000);
+});
 afterAll(async () => {
   const stopped = new Promise((resolve) => server.once("exit", resolve));
   server.kill();
@@ -63,6 +62,24 @@ test("agent.INIT.1, agent.HOOK.1: a new repository starts without edits allowed"
   const answer = JSON.parse((await hook).stdout).hookSpecificOutput;
   expect(answer.permissionDecision).toBe("deny");
   expect(answer.permissionDecisionReason).toContain("no approved plan");
+});
+
+test("backup.DATA.1: a running server is backed up, and the key only when asked", async () => {
+  const read = (...path: string[]) => readFile(join(folder, ...path), "utf8");
+  const plain = join(folder, "plain.json");
+  expect((await run("backup", plain)).stdout).toContain("key is not in it");
+  expect(await read("plain.json")).not.toContain("PRIVATE KEY");
+  await expect(run("backup", plain)).rejects.toThrow("already exists");
+  await expect(run("restore", plain)).rejects.toThrow("already has data");
+
+  const whole = join(folder, "whole.json");
+  await run("backup", whole, "--include-key");
+  await promisify(execFile)(process.execPath, [bin, "restore", whole], {
+    env: { ...env, PLANNER_DATA_DIR: join(folder, "restored") },
+  });
+  expect(await read("restored", "signing-key.pem")).toBe(
+    await read("signing-key.pem"),
+  );
 });
 
 test("auth.AGENT.1: a token is created, listed and revoked", async () => {

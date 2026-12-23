@@ -6,6 +6,7 @@ import type { AgentToken } from "@planner/schema";
 import { PRODUCT_NAME } from "@planner/schema/product";
 import { AlreadyRunning, DEFAULT_PORT, dataFolder } from "@planner/server";
 import { Command, InvalidArgumentError } from "commander";
+import type { BackupOptions } from "./backup.ts";
 import { ask, signInLink } from "./local.ts";
 
 const webFolder = fileURLToPath(new URL("../../web/dist", import.meta.url));
@@ -122,6 +123,23 @@ program
   .action(async (folder = ".", options: { project?: string }) => {
     const { init } = await import("./init.ts");
     for (const line of await init(folder, options.project)) console.log(line);
+  });
+
+// backup.DATA.1
+program
+  .command("backup [file]")
+  .description("Write every record to one file.")
+  .option("--include-key", "also include the private key that signs approvals")
+  .action(async (file: string | undefined, options: BackupOptions) => {
+    const { backup } = await import("./backup.ts");
+    for (const line of await backup(file, options)) console.log(line);
+  });
+program
+  .command("restore <file>")
+  .description("Load a backup into an empty data folder.")
+  .action(async (file: string) => {
+    const { restore } = await import("./backup.ts");
+    for (const line of await restore(file)) console.log(line);
   });
 
 // agent.HOOK.1

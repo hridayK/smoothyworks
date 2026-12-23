@@ -8,6 +8,7 @@ import {
   revokeAgentToken,
 } from "./agentTokens.ts";
 import { type Actor, change, listEvents } from "./audit.ts";
+import { readBackup } from "./backup.ts";
 import { replyToThread, resolveThread, startThread } from "./comments.ts";
 import type { Database } from "./database.ts";
 import {
@@ -159,6 +160,9 @@ export function createApp({ db, personId, hosts, secret, signer }: AppOptions) {
   app.post("/api/local/tokens/:id/revoke", async (c) =>
     c.json(await revokeAgentToken(db, local, idOf(c, "active token"))),
   );
+
+  // backup.DATA.1
+  app.get("/api/local/backup", async (c) => c.json(await readBackup(db)));
 
   // agent.INIT.1
   app.get("/api/local/projects", async (c) => c.json(await listProjects(db)));

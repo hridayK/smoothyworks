@@ -3,6 +3,7 @@ import { ReactFlowProvider } from "@xyflow/react";
 import { useState } from "react";
 import { api, isSignedOut, messageOf } from "./api.ts";
 import { Editor } from "./Editor.tsx";
+import { leftBehind } from "./edit/draftSaver.ts";
 import { Home } from "./home/Home.tsx";
 import { usePath } from "./route.ts";
 import { SignedOut, SignIn } from "./SignIn.tsx";
@@ -30,7 +31,10 @@ function PlanPage({ id }: { id: string }) {
   const [loads, setLoads] = useState(0);
   const { data, error, refetch } = useQuery({
     queryKey: ["plan", id],
-    queryFn: () => api.plan(id),
+    queryFn: async () => {
+      await leftBehind(id);
+      return api.plan(id);
+    },
     gcTime: 0, // Coming back must never start from an old draft.
   });
   if (data) {

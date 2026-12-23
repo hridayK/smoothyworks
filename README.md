@@ -58,6 +58,19 @@ Data is kept in your app data folder: `%LOCALAPPDATA%\planner` on Windows,
 `~/Library/Application Support/planner` on macOS and `~/.local/share/planner` on
 Linux. Set `PLANNER_DATA_DIR` to use another folder.
 
+```sh
+pnpm planner backup my-backup.json    # works while the server runs
+pnpm planner restore my-backup.json   # only into an empty data folder
+```
+
+A backup holds every plan, comment, approval and glossary term as plain records.
+Browsers have to sign in again after a restore. The private signing key is left
+out unless you add `--include-key`. Without it, old approvals can still be
+checked, and a new key is made for new ones. Keep a backup that has the key
+somewhere safe, because it can approve plans as you.
+
+The app loads nothing from outside addresses.
+
 After changing `packages/server/src/tables.ts`, run
 `pnpm --filter @planner/server migrations`.
 

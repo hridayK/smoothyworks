@@ -75,6 +75,11 @@ test("server.API.1: an edit made just before leaving is saved", async ({
 }) => {
   await open(page);
   const url = page.url();
+  // A slow save, so coming back always happens before it is done.
+  await page.route("**/draft", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    await route.continue();
+  });
   await add(page);
   await page.getByRole("link", { name: "All plans" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("planner");
