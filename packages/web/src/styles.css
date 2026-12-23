@@ -1,0 +1,51 @@
+@layer theme, base, xyflow, components, utilities;
+@import "tailwindcss";
+@import "./theme/themes.css";
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  body {
+    background: var(--page);
+  }
+
+  button {
+    cursor: pointer;
+  }
+
+  ::placeholder {
+    color: var(--muted);
+    opacity: 1;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+}
+
+/* Gives the parts drawn by React Flow the colours of the theme. */
+@layer components {
+  .react-flow {
+    color-scheme: inherit;
+    --xy-background-color: var(--page);
+    --xy-background-pattern-color: var(--edge);
+    --xy-edge-stroke: var(--edge);
+    --xy-connectionline-stroke: var(--accent);
+    --xy-controls-button-background-color: var(--surface);
+    --xy-controls-button-background-color-hover: var(--hover);
+    --xy-controls-button-color: var(--ink);
+    --xy-controls-button-color-hover: var(--ink);
+    --xy-controls-button-border-color: var(--control);
+    --xy-controls-box-shadow: 0 0 0 1px var(--control);
+    --xy-attribution-background-color: var(--page);
+  }
+
+  .react-flow__attribution a {
+    color: var(--muted);
+  }
+}

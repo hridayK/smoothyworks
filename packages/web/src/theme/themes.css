@@ -1,0 +1,148 @@
+/*
+ * canvas.THEME.1
+ * Every colour in the app. Components use the names, never a colour itself.
+ *
+ * To add a theme: copy a block below, change its name and colours, and add it
+ * to THEMES in themes.ts. Colours are written as #rrggbb so the tests can
+ * check that each theme is complete and easy enough to read.
+ */
+
+/* Turns the names into classes such as bg-surface. No other colour exists. */
+@theme inline {
+  --color-*: initial;
+  --color-page: var(--page);
+  --color-surface: var(--surface);
+  --color-hover: var(--hover);
+  --color-selected: var(--selected);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-control: var(--control);
+  --color-edge: var(--edge);
+  --color-accent: var(--accent);
+  --color-badge: var(--badge);
+  --color-on-badge: var(--on-badge);
+  --color-danger: var(--danger);
+  --color-on-danger: var(--on-danger);
+  --color-kind-api: var(--kind-api);
+  --color-on-kind-api: var(--on-kind-api);
+  --color-kind-queue: var(--kind-queue);
+  --color-on-kind-queue: var(--on-kind-queue);
+  --color-kind-consumer: var(--kind-consumer);
+  --color-on-kind-consumer: var(--on-kind-consumer);
+  --color-kind-database: var(--kind-database);
+  --color-on-kind-database: var(--on-kind-database);
+  --color-kind-job: var(--kind-job);
+  --color-on-kind-job: var(--on-kind-job);
+  --color-kind-ui: var(--kind-ui);
+  --color-on-kind-ui: var(--on-kind-ui);
+  --color-kind-external: var(--kind-external);
+  --color-on-kind-external: var(--on-kind-external);
+  --color-kind-other: var(--kind-other);
+  --color-on-kind-other: var(--on-kind-other);
+}
+
+@layer base {
+  :root,
+  [data-theme="light"] {
+    color-scheme: light;
+    --page: #fafaf9;
+    --surface: #ffffff;
+    --hover: #ebe9e7;
+    --selected: #dbeafe;
+    --ink: #1c1917;
+    --muted: #57534d;
+    --line: #e7e5e4;
+    --control: #8c857f;
+    --edge: #8c857f;
+    --accent: #155dfc;
+    --badge: #155dfc;
+    --on-badge: #ffffff;
+    --danger: #ffe2e2;
+    --on-danger: #82181a;
+    --kind-api: #dbeafe;
+    --on-kind-api: #1447e6;
+    --kind-queue: #fef3c6;
+    --on-kind-queue: #973c00;
+    --kind-consumer: #ede9fe;
+    --on-kind-consumer: #7008e7;
+    --kind-database: #d0fae5;
+    --on-kind-database: #006045;
+    --kind-job: #ffedd4;
+    --on-kind-job: #9f2d00;
+    --kind-ui: #fce7f3;
+    --on-kind-ui: #c6005c;
+    --kind-external: #cefafe;
+    --on-kind-external: #005f78;
+    --kind-other: #e7e5e4;
+    --on-kind-other: #44403b;
+  }
+
+  [data-theme="dark"] {
+    color-scheme: dark;
+    --page: #0c0a09;
+    --surface: #1c1917;
+    --hover: #292524;
+    --selected: #162456;
+    --ink: #f5f5f4;
+    --muted: #a6a09b;
+    --line: #44403b;
+    --control: #79716b;
+    --edge: #8c857f;
+    --accent: #51a2ff;
+    --badge: #155dfc;
+    --on-badge: #ffffff;
+    --danger: #460809;
+    --on-danger: #ffe2e2;
+    --kind-api: #162456;
+    --on-kind-api: #8ec5ff;
+    --kind-queue: #461901;
+    --on-kind-queue: #ffd230;
+    --kind-consumer: #2f0d68;
+    --on-kind-consumer: #c4b4ff;
+    --kind-database: #002c22;
+    --on-kind-database: #5ee9b5;
+    --kind-job: #441306;
+    --on-kind-job: #ffb86a;
+    --kind-ui: #510424;
+    --on-kind-ui: #fda5d5;
+    --kind-external: #053345;
+    --on-kind-external: #53eafd;
+    --kind-other: #292524;
+    --on-kind-other: #d6d3d1;
+  }
+
+  [data-theme="contrast"] {
+    color-scheme: dark;
+    --page: #000000;
+    --surface: #000000;
+    --hover: #333333;
+    --selected: #3d3300;
+    --ink: #ffffff;
+    --muted: #e7e5e4;
+    --line: #ffffff;
+    --control: #ffffff;
+    --edge: #ffffff;
+    --accent: #ffd400;
+    --badge: #ffd400;
+    --on-badge: #000000;
+    --danger: #5c0000;
+    --on-danger: #ffffff;
+    --kind-api: #8ec5ff;
+    --on-kind-api: #000000;
+    --kind-queue: #ffd230;
+    --on-kind-queue: #000000;
+    --kind-consumer: #c4b4ff;
+    --on-kind-consumer: #000000;
+    --kind-database: #5ee9b5;
+    --on-kind-database: #000000;
+    --kind-job: #ffb86a;
+    --on-kind-job: #000000;
+    --kind-ui: #fda5d5;
+    --on-kind-ui: #000000;
+    --kind-external: #53eafd;
+    --on-kind-external: #000000;
+    --kind-other: #d6d3d1;
+    --on-kind-other: #000000;
+  }
+}

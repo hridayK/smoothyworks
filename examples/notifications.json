@@ -1,0 +1,176 @@
+{
+  "schemaVersion": 1,
+  "project": "7d0c1f5e-3b1a-4c52-9a0e-5f6f2f1d8a11",
+  "feature": "notifications",
+  "title": "Notification system",
+  "summary": "Other services ask for a notification through one API. Kafka holds each request until a consumer applies the user's preferences and sends it by email, push or SMS.",
+  "nodes": [
+    {
+      "id": "api",
+      "type": "api",
+      "title": "Notification API",
+      "description": "Accepts notification requests from other services."
+    },
+    {
+      "id": "topic",
+      "type": "queue",
+      "title": "Kafka topic",
+      "description": "Holds accepted requests until they are processed."
+    },
+    {
+      "id": "consumer",
+      "type": "consumer",
+      "title": "Notification consumer",
+      "description": "Decides whether, how and when each notification is sent."
+    },
+    {
+      "id": "channels",
+      "type": "external",
+      "title": "Delivery channels",
+      "description": "Email, push and SMS providers."
+    }
+  ],
+  "links": [
+    {
+      "id": "api-topic",
+      "from": "api",
+      "to": "topic",
+      "label": "publishes request"
+    },
+    {
+      "id": "topic-consumer",
+      "from": "topic",
+      "to": "consumer",
+      "label": "reads in order per user"
+    },
+    {
+      "id": "consumer-channels",
+      "from": "consumer",
+      "to": "channels",
+      "label": "sends message"
+    }
+  ],
+  "steps": [
+    {
+      "id": "notifications.ACCESS.1",
+      "nodeId": "api",
+      "text": "Only signed-in internal services can call the API.",
+      "retired": false
+    },
+    {
+      "id": "notifications.ACCESS.2",
+      "nodeId": "api",
+      "text": "A service can only send the notification types it is registered for.",
+      "retired": false
+    },
+    {
+      "id": "notifications.PUBLISH.1",
+      "nodeId": "api",
+      "text": "Check the request and return a clear error if a field is missing or wrong.",
+      "retired": false
+    },
+    {
+      "id": "notifications.PUBLISH.2",
+      "nodeId": "api",
+      "text": "Publish the request to Kafka and return its ID without waiting for delivery.",
+      "retired": false
+    },
+    {
+      "id": "notifications.PUBLISH.3",
+      "nodeId": "api",
+      "text": "Repeating a request with the same idempotency key does not publish it twice.",
+      "retired": false
+    },
+    {
+      "id": "notifications.QUEUE.1",
+      "nodeId": "topic",
+      "text": "Partition by user ID, so each user's notifications stay in order.",
+      "retired": false
+    },
+    {
+      "id": "notifications.QUEUE.2",
+      "nodeId": "topic",
+      "text": "Keep messages for seven days, so they can be replayed after an outage.",
+      "retired": false
+    },
+    {
+      "id": "notifications.CONSUME.1",
+      "nodeId": "consumer",
+      "text": "Mark a message as read only after it is delivered or moved to the failed topic.",
+      "retired": false
+    },
+    {
+      "id": "notifications.CONSUME.2",
+      "nodeId": "consumer",
+      "text": "Skip a request that has already been delivered.",
+      "retired": false
+    },
+    {
+      "id": "notifications.RULES.1",
+      "nodeId": "consumer",
+      "text": "Follow the user's channel preferences and opt-outs.",
+      "retired": false
+    },
+    {
+      "id": "notifications.RULES.2",
+      "nodeId": "consumer",
+      "text": "Hold non-urgent notifications during the user's quiet hours.",
+      "retired": false
+    },
+    {
+      "id": "notifications.DELIVER.1",
+      "nodeId": "consumer",
+      "text": "Retry a failed send three times, waiting longer each time.",
+      "retired": false
+    },
+    {
+      "id": "notifications.DELIVER.2",
+      "nodeId": "consumer",
+      "text": "After the last retry, move the message to a failed topic and raise an alert.",
+      "retired": false
+    },
+    {
+      "id": "notifications.CHANNEL.1",
+      "nodeId": "channels",
+      "text": "Email, push and SMS share one interface, so a provider can be replaced.",
+      "retired": false
+    },
+    {
+      "id": "notifications.CHANNEL.2",
+      "nodeId": "channels",
+      "text": "Record the provider's message ID and result for every send.",
+      "retired": false
+    }
+  ],
+  "decisions": [
+    {
+      "id": "message-queue",
+      "choice": "Kafka",
+      "reason": "Requests must survive a restart, stay in order for each user, and be replayable after an outage.",
+      "rejected": [
+        {
+          "option": "Redis",
+          "why": "It keeps data in memory first, so requests could be lost in a crash, and long replay periods would be costly."
+        }
+      ]
+    }
+  ],
+  "layout": {
+    "api": {
+      "x": 0,
+      "y": 0
+    },
+    "topic": {
+      "x": 0,
+      "y": 180
+    },
+    "consumer": {
+      "x": 0,
+      "y": 360
+    },
+    "channels": {
+      "x": 0,
+      "y": 540
+    }
+  }
+}

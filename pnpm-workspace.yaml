@@ -14,4 +14,5 @@ minimumReleaseAgeExclude:
   - "@biomejs/cli-linux-x64@2.6.12"
   - "@biomejs/cli-win32-arm64@2.6.12"
   - "@biomejs/cli-win32-x64@2.6.12"
+  - "@vitejs/plugin-react@6.4.0"
 savePrefix: ""
