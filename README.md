@@ -10,7 +10,8 @@ The product has no final name yet. The command and packages use `planner`.
 
 **Status:** early development. You can draw, comment on, submit, compare
 and approve plans, and keep a glossary for each project. Claude Code can draft
-plans and answer comments, and waits for approval before it edits code.
+plans and answer comments, and waits for approval before it edits code. The
+canvas and a pull request check show which steps are in the code.
 
 ## Development
 
@@ -52,6 +53,50 @@ The hook refuses edits until the newest revision of the plan is approved, or a
 small patch is declared. It asks you when the server is off. It covers the file
 editing tools of Claude Code, not files written by shell commands.
 
+### Trace steps into code
+
+`init` also tells the server where the repository is. Run it again after you
+move the folder. From then on, approving a plan writes these files there, ready
+to commit:
+
+| File | Holds |
+| --- | --- |
+| `.plans/<feature>.yaml` | The approved plan, its hash and signature |
+| `.plans/<feature>.accepted.yaml` | Steps a person accepted, with their code |
+| `.plans/keys/` | Public keys that prove who approved |
+| `.plans/glossary.yaml` | What the words mean |
+
+You are warned first when the repository is public, or when that is not clear.
+
+Each step is Planned, Tagged (a comment in the code names it), Tested (a passing
+test names it too), Accepted (a person accepted the code) or Needs review (the
+step or the code changed since). Comments and test names count, in code files
+that Git does not ignore. To see Tested, let your tests write a JUnit report and
+name it in `planner.json`:
+
+```json
+{ "project": "...", "testReports": ["reports/junit.xml"] }
+```
+
+```sh
+pnpm planner check ../my-repository   # needs no server
+```
+
+The check fails on a missing step, a step that is not in the plan, or a plan
+without a valid signature. It warns about steps that are Tagged or Needs review.
+
+To check pull requests on GitHub, add this after the step that runs your tests:
+
+```yaml
+- uses: hridayK/smoothyworks@main
+  with:
+    reports: reports/junit.xml
+```
+
+It trusts only the keys and the project ID that are already on the target
+branch, so a pull request cannot approve itself. Merge `planner.json` and
+`.plans/keys/` first. The job uses Node 26 from this step on.
+
 ### Data
 
 Data is kept in your app data folder: `%LOCALAPPDATA%\planner` on Windows,
@@ -69,7 +114,9 @@ out unless you add `--include-key`. Without it, old approvals can still be
 checked, and a new key is made for new ones. Keep a backup that has the key
 somewhere safe, because it can approve plans as you.
 
-The app loads nothing from outside addresses.
+The app loads nothing from outside addresses. When you approve a plan, the
+server asks the Git host of the connected repository whether it is public. That
+sends only the address of the repository.
 
 After changing `packages/server/src/tables.ts`, run
 `pnpm --filter @planner/server migrations`.

@@ -1,0 +1,42 @@
+# trace.CHECK.2
+name: Plan check
+description: Compares the code with the approved plans. Uses Node 26 from here on.
+
+inputs:
+  reports:
+    description: JUnit reports, with spaces between them. Without it, those named in planner.json.
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v7
+      with:
+        node-version: 26
+        package-manager-cache: false
+    - name: Install the check
+      shell: bash
+      working-directory: ${{ github.action_path }}
+      run: |
+        if [ ! -d node_modules ]; then
+          npx --yes pnpm@12.30.1 install --frozen-lockfile --prod --filter "@planner/cli..."
+        fi
+    - name: Check the plans
+      shell: bash
+      env:
+        ACTION: ${{ github.action_path }}
+        REPORTS: ${{ inputs.reports }}
+        BASE: ${{ github.base_ref }}
+        CODE_AT: ${{ github.server_url }}/${{ github.repository }}/blob/${{ github.event.pull_request.head.sha || github.sha }}
+      run: |
+        options=(--summary "$GITHUB_STEP_SUMMARY" --code-at "$CODE_AT")
+        # Keys come from the target branch, never from the pull request.
+        if [ -n "$BASE" ]; then
+          git fetch --no-tags --depth=1 origin "refs/heads/$BASE"
+          options+=(--trust "$(git rev-parse FETCH_HEAD)")
+        fi
+        if [ -n "$REPORTS" ]; then
+          read -ra reports <<< "$REPORTS"
+          options+=(--report "${reports[@]}")
+        fi
+        node "$ACTION/packages/cli/src/bin.ts" check . "${options[@]}"

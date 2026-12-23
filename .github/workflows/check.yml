@@ -21,3 +21,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium webkit
       - run: pnpm check
+      # trace.SELF.1
+      - uses: ./
+        with:
+          reports: reports/vitest.xml reports/playwright.xml
