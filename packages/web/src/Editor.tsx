@@ -12,7 +12,11 @@ import { autoLayout, NODE_HEIGHT, NODE_WIDTH } from "./canvas/layout.ts";
 import { fitOptions, PlanCanvas } from "./canvas/PlanCanvas.tsx";
 import { Compare } from "./compare/Compare.tsx";
 import { Details } from "./details/Details.tsx";
-import { DraftSaver, type SaveStatus } from "./edit/draftSaver.ts";
+import {
+  DraftSaver,
+  type SaveStatus,
+  saveOnLeaving,
+} from "./edit/draftSaver.ts";
 import {
   addLink,
   addNode,
@@ -135,9 +139,9 @@ export function Editor({ view, onReload }: EditorProps) {
     window.addEventListener("beforeunload", warn);
     return () => {
       window.removeEventListener("beforeunload", warn);
-      saver.flush();
+      saveOnLeaving(planId, saver);
     };
-  }, [saver]);
+  }, [saver, planId]);
 
   /** Runs a request, then shows its result or what went wrong. */
   async function attempt(work: () => Promise<unknown>): Promise<boolean> {
