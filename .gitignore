@@ -1,0 +1,6 @@
+PLAN.md
+BUILD_PLAN.md
+.mcp.json
+node_modules/
+dist/
+coverage/
