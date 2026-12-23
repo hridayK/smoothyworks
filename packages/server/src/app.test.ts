@@ -4,6 +4,7 @@ import {
   type ProjectSummary,
   parsePlanFile,
 } from "@planner/schema";
+import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import example from "../../../examples/notifications.json" with {
   type: "json",
@@ -11,8 +12,11 @@ import example from "../../../examples/notifications.json" with {
 import { createApp } from "./app.ts";
 import type { Actor } from "./audit.ts";
 import { type Database, openDatabase } from "./database.ts";
+import { approveRevision } from "./plans.ts";
 import { localPerson } from "./projects.ts";
-import { auditEvents } from "./tables.ts";
+import { hashSecret } from "./secrets.ts";
+import { createSession } from "./signIn.ts";
+import { agentTokens, auditEvents, sessions } from "./tables.ts";
 
 const parsed = parsePlanFile(example);
 if (!parsed.ok) throw new Error("The example is not valid.");
@@ -22,24 +26,44 @@ let db: Database;
 let close: () => Promise<void>;
 let app: ReturnType<typeof createApp>;
 let me: Actor;
+let cookie: string;
+const HOST = "127.0.0.1:4317";
+const SECRET = "local secret";
 
 beforeAll(async () => {
   ({ db, close } = await openDatabase("memory"));
   me = { kind: "person", id: (await localPerson(db)).id };
-  app = createApp(db, me);
+  app = createApp({ db, personId: me.id, hosts: () => [HOST], secret: SECRET });
+  cookie = `planner_session=${await createSession(db, me.id)}`;
 });
 afterAll(() => close());
 
-async function send(method: string, path: string, body?: unknown) {
+type Headers = Record<string, string>;
+
+/** Sends a request as the signed-in person, unless other headers are given. */
+async function send(
+  method: string,
+  path: string,
+  body?: unknown,
+  headers: Headers = { cookie },
+) {
   const response = await app.request(path, {
     method,
-    ...(body !== undefined && {
-      body: JSON.stringify(body),
-      headers: { "Content-Type": "application/json" },
-    }),
+    headers: {
+      host: HOST,
+      ...headers,
+      ...(body !== undefined && { "content-type": "application/json" }),
+    },
+    ...(body !== undefined && { body: JSON.stringify(body) }),
   });
-  return { status: response.status, body: JSON.parse(await response.text()) };
+  return {
+    status: response.status,
+    body: JSON.parse(await response.text()),
+    cookie: response.headers.get("set-cookie"),
+  };
 }
+
+const local: Headers = { "x-planner-secret": SECRET };
 
 /** A new project with the example plan in it. */
 async function setUp() {
@@ -59,7 +83,7 @@ test("server.API.1: an outdated save is refused and changes nothing", async () =
       version: draft.version,
       plan: { ...draft.plan, title },
     });
-  expect(await save("First tab")).toEqual({
+  expect(await save("First tab")).toMatchObject({
     status: 200,
     body: { version: draft.version + 1 },
   });
@@ -153,7 +177,7 @@ test("server.API.1: importing over a plan needs its current version", async () =
     file: copy,
     replaceVersion: draft.version,
   });
-  expect(done).toEqual({ status: 201, body: { id: plan } });
+  expect(done).toMatchObject({ status: 201, body: { id: plan } });
   expect((await view()).threads).toEqual(threads);
 
   // The same comments in another project get their own IDs.
@@ -185,8 +209,7 @@ test("server.API.1: bad requests say what is wrong", async () => {
   expect((await send("GET", "/api/plans/nonsense")).status).toBe(404);
   expect((await send("GET", `/api/plans/${me.id}`)).status).toBe(404);
   expect((await send("GET", "/api/nothing")).status).toBe(404);
-  const text = await app.request("/api/projects", { method: "POST" });
-  expect(text.status).toBe(400);
+  expect((await send("POST", "/api/projects")).status).toBe(400);
 });
 
 test("server.API.1: the project list shows each plan and its revision", async () => {
@@ -264,16 +287,136 @@ test("glossary.TERM.1: the history shows what a term meant before", async () => 
   ]);
 });
 
+const newLink = async (): Promise<string> =>
+  (await send("POST", "/api/local/sign-in-link", undefined, local)).body.token;
+const newToken = async (): Promise<{ id: string; token: string }> =>
+  (await send("POST", "/api/local/tokens", { name: "Claude Code" }, local))
+    .body;
+
+test("auth.PERSON.1: a link signs in once, with a cookie scripts cannot read", async () => {
+  const token = await newLink();
+  const use = () => send("POST", "/api/sign-in", { token }, {});
+  const first = await use();
+  expect(first.status).toBe(200);
+  for (const part of ["HttpOnly", "Secure", "SameSite=Strict", "Path=/"]) {
+    expect(first.cookie).toContain(part);
+  }
+  const mine = first.cookie?.split(";")[0] ?? "";
+  const get = (headers: Headers) =>
+    send("GET", "/api/projects", undefined, headers);
+  expect((await get({ cookie: mine })).status).toBe(200);
+
+  const second = await use();
+  expect(second.status).toBe(401);
+  expect(second.cookie).toBeNull();
+  expect((await get({ cookie: `${mine}x` })).status).toBe(401);
+  await db
+    .update(sessions)
+    .set({ expiresAt: new Date(0) })
+    .where(eq(sessions.tokenHash, hashSecret(mine.split("=")[1] ?? "")));
+  expect((await get({ cookie: mine })).status).toBe(401);
+});
+
+test("auth.PERSON.1: every route but the way in needs the cookie", async () => {
+  const id = crypto.randomUUID();
+  const open = ["GET /api/health", "POST /api/sign-in"];
+  const routes = app.routes.filter(
+    ({ method, path }) =>
+      method !== "ALL" && !open.includes(`${method} ${path}`),
+  );
+  expect(routes.length).toBeGreaterThan(20);
+  for (const { method, path } of routes) {
+    const refused = await send(method, path.replace(":id", id), undefined, {});
+    const expected = path.startsWith("/api/local/") ? 403 : 401;
+    expect(`${path} ${refused.status}`).toBe(`${path} ${expected}`);
+  }
+});
+
+test("auth.AGENT.1: only the hash is stored, and a revoked token stops at once", async () => {
+  const { id, token } = await newToken();
+  const headers = { authorization: `Bearer ${token}` };
+  const get = () => send("GET", "/api/projects", undefined, headers);
+  expect((await get()).status).toBe(200);
+  const stored = await db.select().from(agentTokens);
+  expect(JSON.stringify(stored)).not.toContain(token);
+  expect(JSON.stringify(await db.select().from(auditEvents))).not.toContain(
+    token,
+  );
+  const path = `/api/local/tokens/${id}/revoke`;
+  expect((await send("POST", path, undefined, local)).status).toBe(200);
+  expect((await get()).status).toBe(401);
+  const list = await send("GET", "/api/local/tokens", undefined, local);
+  expect(
+    list.body.find((item: { id: string }) => item.id === id).revokedAt,
+  ).not.toBeNull();
+});
+
+test("auth.AGENT.2: an agent cannot approve, even with a person's cookie", async () => {
+  const { plan, view } = await setUp();
+  const { version } = (await view()).draft;
+  const revision = (
+    await send("POST", `/api/plans/${plan}/revisions`, { version })
+  ).body.id;
+  const { id, token } = await newToken();
+  const headers = { cookie, authorization: `Bearer ${token}` };
+  const path = `/api/revisions/${revision}/approvals`;
+  const refused = await send("POST", path, undefined, headers);
+  expect(refused.status).toBe(403);
+  expect(refused.body.code).toBe("forbidden");
+  expect(() => approveRevision(db, { kind: "agent", id }, revision)).toThrow(
+    "Only a person",
+  );
+  expect((await view()).revisions[0]?.approvals).toEqual([]);
+
+  // No route here changes anything for an agent, now or when one is added.
+  for (const { method, path } of app.routes) {
+    if (["GET", "ALL"].includes(method) || /sign-in|local/.test(path)) continue;
+    const answer = await send(
+      method,
+      path.replace(":id", revision),
+      undefined,
+      headers,
+    );
+    expect(`${method} ${path} ${answer.status}`).toBe(`${method} ${path} 403`);
+  }
+});
+
+test("auth.LOCAL.1: a foreign Host or Origin is refused everywhere", async () => {
+  const get = (headers: Headers, path = "/api/projects") =>
+    send("GET", path, undefined, { cookie, ...headers });
+  expect((await get({ origin: `http://${HOST}` })).status).toBe(200);
+  for (const headers of [
+    { host: "evil.example" },
+    { host: "evil.example:4317" },
+    { host: "127.0.0.1:9999" },
+    { host: "" },
+    { origin: "https://evil.example" },
+    { origin: "http://127.0.0.1:9999" },
+    { origin: `https://${HOST}` },
+    { origin: "null" },
+  ]) {
+    expect((await get(headers)).status).toBe(403);
+    expect((await get(headers, "/api/health")).status).toBe(403);
+  }
+});
+
 type SetUp = Awaited<ReturnType<typeof setUp>> & {
   draft: PlanView["draft"];
   revision: string;
   thread: string;
   term: string;
+  link: string;
+  token: string;
 };
 /** One valid request for each route that changes something. */
 const writes: Record<
   string,
-  { action: string; path: (at: SetUp) => string; body?: (at: SetUp) => unknown }
+  {
+    action: string;
+    path: (at: SetUp) => string;
+    body?: (at: SetUp) => unknown;
+    headers?: Headers;
+  }
 > = {
   "PATCH /api/person": {
     action: "person.rename",
@@ -334,6 +477,28 @@ const writes: Record<
     path: ({ thread }) => `/api/threads/${thread}`,
     body: () => ({ resolved: true }),
   },
+  "POST /api/sign-in": {
+    action: "session.start",
+    path: () => "/api/sign-in",
+    body: ({ link }) => ({ token: link }),
+    headers: {},
+  },
+  "POST /api/local/sign-in-link": {
+    action: "session.link",
+    path: () => "/api/local/sign-in-link",
+    headers: local,
+  },
+  "POST /api/local/tokens": {
+    action: "token.create",
+    path: () => "/api/local/tokens",
+    body: () => ({ name: "Claude Code" }),
+    headers: local,
+  },
+  "POST /api/local/tokens/:id/revoke": {
+    action: "token.revoke",
+    path: ({ token }) => `/api/local/tokens/${token}/revoke`,
+    headers: local,
+  },
   "POST /api/projects/:id/glossary": {
     action: "glossary.add",
     path: ({ project }) => `/api/projects/${project}/glossary`,
@@ -389,12 +554,19 @@ describe("server.STORE.3: every write route records one event", () => {
       revision,
       thread: started.body.id,
       term: added.body.id,
+      link: await newLink(),
+      token: (await newToken()).id,
     };
 
     const before = await db.select().from(auditEvents);
     const known = new Set(before.map((event) => event.id));
     const method = route.split(" ")[0] ?? "";
-    const done = await send(method, write.path(all), write.body?.(all));
+    const done = await send(
+      method,
+      write.path(all),
+      write.body?.(all),
+      write.headers,
+    );
     expect(done.status).toBeLessThan(300);
     const after = await db.select().from(auditEvents);
     const events = after.filter((event) => !known.has(event.id));

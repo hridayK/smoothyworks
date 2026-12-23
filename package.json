@@ -10,8 +10,9 @@
   "scripts": {
     "start": "pnpm build && node packages/cli/src/bin.ts start",
     "build": "pnpm --filter @planner/web build",
+    "planner": "node packages/cli/src/bin.ts",
     "dev": "pnpm run \"/^dev:/\"",
-    "dev:server": "node --watch packages/cli/src/bin.ts start --api-only",
+    "dev:server": "node --watch packages/cli/src/bin.ts start --canvas-at 127.0.0.1:5173",
     "dev:web": "pnpm --filter @planner/web dev",
     "check": "pnpm run \"/^check:/\"",
     "check:types": "tsc --noEmit && pnpm -r run typecheck",

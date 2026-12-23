@@ -173,3 +173,27 @@ export const glossaryNames = pgTable(
   },
   (table) => [primaryKey({ columns: [table.projectId, table.name] })],
 );
+
+// auth.PERSON.1
+/** Signed-in browsers. Only a hash is kept, so the data cannot sign in. */
+export const sessions = pgTable("sessions", {
+  id: id(),
+  personId: uuid()
+    .notNull()
+    .references(() => people.id),
+  tokenHash: text().notNull().unique(),
+  createdAt: createdAt(),
+  expiresAt: timestamp({ withTimezone: true }).notNull(),
+});
+
+// auth.AGENT.1
+export const agentTokens = pgTable("agent_tokens", {
+  id: id(),
+  name: text().notNull(),
+  createdBy: uuid()
+    .notNull()
+    .references(() => people.id),
+  tokenHash: text().notNull().unique(),
+  createdAt: createdAt(),
+  revokedAt: timestamp({ withTimezone: true }),
+});

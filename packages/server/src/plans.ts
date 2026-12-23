@@ -9,7 +9,7 @@ import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import { type Actor, change } from "./audit.ts";
 import { addThreads, listThreads } from "./comments.ts";
 import type { Database } from "./database.ts";
-import { conflict, notFound, Problem } from "./problem.ts";
+import { conflict, forbidden, notFound, Problem } from "./problem.ts";
 import { getProject } from "./projects.ts";
 import {
   approvals,
@@ -349,6 +349,10 @@ export function approveRevision(
   actor: Actor,
   revisionId: string,
 ) {
+  // auth.AGENT.2: checked here too, so no other way in can skip it.
+  if (actor.kind !== "person") {
+    throw forbidden("Only a person can approve a plan.");
+  }
   return change(db, actor, async (tx) => {
     const revision = await getRevision(tx, revisionId);
     const plan = await findPlan(tx, revision.planId);

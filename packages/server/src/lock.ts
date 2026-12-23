@@ -3,7 +3,19 @@ import { join } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 import { PRODUCT_NAME } from "@planner/schema";
 
-type Owner = { pid: number; url: string | null };
+type Owner = { pid: number; url: string | null } & Partial<
+  Omit<Running, "url">
+>;
+
+/** What the command line needs to talk to the running server. */
+export type Running = {
+  url: string;
+  /** Where the canvas is shown. */
+  canvas: string;
+  secret: string;
+};
+
+const FILE = "running.json";
 
 /** Thrown when the data folder is in use, because PGlite allows one user. */
 export class AlreadyRunning extends Error {
@@ -36,12 +48,24 @@ async function answers(url: string): Promise<boolean> {
   }
 }
 
+/** Finds the server that uses this data folder, if one is running. */
+export async function findRunning(folder: string): Promise<Running | null> {
+  try {
+    const owner: Owner = JSON.parse(await readFile(join(folder, FILE), "utf8"));
+    const { url, canvas, secret } = owner;
+    if (!url || !canvas || !secret || !(await answers(url))) return null;
+    return { url, canvas, secret };
+  } catch {
+    return null;
+  }
+}
+
 /** Claims the data folder. A claim left behind by a crash is replaced. */
 export async function claim(folder: string, patience = 10_000) {
-  await mkdir(folder, { recursive: true });
-  const file = join(folder, "running.json");
+  await mkdir(folder, { recursive: true, mode: 0o700 });
+  const file = join(folder, FILE);
   const write = (owner: Owner, flag: "w" | "wx") =>
-    writeFile(file, JSON.stringify(owner), { flag });
+    writeFile(file, JSON.stringify(owner), { flag, mode: 0o600 });
   const giveUp = Date.now() + patience;
 
   for (;;) {
@@ -68,7 +92,8 @@ export async function claim(folder: string, patience = 10_000) {
   }
 
   return {
-    announce: (url: string) => write({ pid: process.pid, url }, "w"),
+    announce: (running: Running) =>
+      write({ pid: process.pid, ...running }, "w"),
     release: () => rm(file, { force: true }),
   };
 }

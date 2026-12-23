@@ -1,14 +1,28 @@
 import { useQuery } from "@tanstack/react-query";
 import { ReactFlowProvider } from "@xyflow/react";
 import { useState } from "react";
-import { api, messageOf } from "./api.ts";
+import { api, isSignedOut, messageOf } from "./api.ts";
 import { Editor } from "./Editor.tsx";
 import { Home } from "./home/Home.tsx";
 import { usePath } from "./route.ts";
+import { SignedOut, SignIn } from "./SignIn.tsx";
 import { Link } from "./ui.tsx";
 
 export function App() {
-  const id = usePath().match(/^\/plans\/([^/]+)$/)?.[1];
+  const path = usePath();
+  return path === "/sign-in" ? <SignIn /> : <SignedIn path={path} />;
+}
+
+function SignedIn({ path }: { path: string }) {
+  const { data, error } = useQuery({
+    queryKey: ["person"],
+    queryFn: api.person,
+  });
+  if (isSignedOut(error)) return <SignedOut />;
+  if (!data) {
+    return error && <SignedOut reason={messageOf(error)} />;
+  }
+  const id = path.match(/^\/plans\/([^/]+)$/)?.[1];
   return id ? <PlanPage key={id} id={id} /> : <Home />;
 }
 

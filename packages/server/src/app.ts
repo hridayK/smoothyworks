@@ -1,7 +1,13 @@
 import { type ApiProblem, PRODUCT_NAME, requests } from "@planner/schema";
 import { type Context, Hono } from "hono";
+import { setCookie } from "hono/cookie";
 import { z } from "zod";
-import { type Actor, listEvents } from "./audit.ts";
+import {
+  createAgentToken,
+  listAgentTokens,
+  revokeAgentToken,
+} from "./agentTokens.ts";
+import { type Actor, change, listEvents } from "./audit.ts";
 import { replyToThread, resolveThread, startThread } from "./comments.ts";
 import type { Database } from "./database.ts";
 import {
@@ -12,6 +18,13 @@ import {
   updateTerm,
 } from "./glossary.ts";
 import {
+  agentsOnlyRead,
+  authenticate,
+  type Env,
+  onlyLocal,
+  SESSION_COOKIE,
+} from "./guard.ts";
+import {
   approveRevision,
   createPlan,
   discardDraft,
@@ -21,7 +34,7 @@ import {
   saveDraft,
   submitDraft,
 } from "./plans.ts";
-import { notFound, Problem } from "./problem.ts";
+import { forbidden, notFound, Problem } from "./problem.ts";
 import {
   createProject,
   getPerson,
@@ -30,6 +43,8 @@ import {
   renamePerson,
   renameProject,
 } from "./projects.ts";
+import { sameSecret } from "./secrets.ts";
+import { createSession, SESSION_DAYS, SignInLinks } from "./signIn.ts";
 
 async function read<T>(c: Context, schema: z.ZodType<T>): Promise<T> {
   let body: unknown;
@@ -61,9 +76,23 @@ function idOf(c: Context, what: string): string {
   return id.data;
 }
 
+export type AppOptions = {
+  db: Database;
+  /** The person who uses this computer. */
+  personId: string;
+  /** The names and ports this server answers to, such as "127.0.0.1:4317". */
+  hosts: () => readonly string[];
+  /** Known only to programs that can read this user's files. */
+  secret: string;
+};
+
 // server.API.1
-export function createApp(db: Database, actor: Actor) {
-  const app = new Hono();
+export function createApp({ db, personId, hosts, secret }: AppOptions) {
+  const app = new Hono<Env>();
+  const links = new SignInLinks();
+  const local: Actor = { kind: "person", id: personId };
+
+  app.use("*", onlyLocal(hosts));
 
   app.onError((error, c) => {
     if (error instanceof Problem) return c.json(error.body, error.status);
@@ -77,20 +106,71 @@ export function createApp(db: Database, actor: Actor) {
 
   app.get("/api/health", (c) => c.json({ name: PRODUCT_NAME }));
 
-  app.get("/api/person", async (c) => c.json(await getPerson(db, actor.id)));
+  app.post("/api/sign-in", async (c) => {
+    const { token } = await read(c, requests.signIn);
+    if (!links.use(token)) {
+      throw new Problem(401, {
+        code: "signed-out",
+        message: "This link was already used, or is out of date.",
+      });
+    }
+    setCookie(c, SESSION_COOKIE, await createSession(db, personId), {
+      httpOnly: true,
+      secure: true,
+      sameSite: "Strict",
+      path: "/",
+      maxAge: SESSION_DAYS * 24 * 60 * 60,
+    });
+    return c.json({ id: personId });
+  });
+
+  // For the command line, which proves it can read this user's files.
+  app.use("/api/local/*", async (c, next) => {
+    if (!sameSecret(c.req.header("x-planner-secret") ?? "", secret)) {
+      throw forbidden("Only the command line can do this.");
+    }
+    await next();
+  });
+  app.post("/api/local/sign-in-link", async (c) => {
+    const token = links.create();
+    return c.json(
+      await change(db, local, async () => ({
+        result: { token },
+        event: { action: "session.link", subjectId: personId },
+      })),
+      201,
+    );
+  });
+  app.get("/api/local/tokens", async (c) => c.json(await listAgentTokens(db)));
+  app.post("/api/local/tokens", async (c) => {
+    const { name } = await read(c, requests.name);
+    return c.json(await createAgentToken(db, local, name), 201);
+  });
+  app.post("/api/local/tokens/:id/revoke", async (c) =>
+    c.json(await revokeAgentToken(db, local, idOf(c, "active token"))),
+  );
+
+  // Everything below needs someone who is signed in.
+  app.use("/api/*", authenticate(db), agentsOnlyRead);
+
+  app.get("/api/person", async (c) =>
+    c.json(await getPerson(db, c.get("actor").id)),
+  );
   app.patch("/api/person", async (c) => {
     const { name } = await read(c, requests.name);
-    return c.json(await renamePerson(db, actor, name));
+    return c.json(await renamePerson(db, c.get("actor"), name));
   });
 
   app.get("/api/projects", async (c) => c.json(await listProjects(db)));
   app.post("/api/projects", async (c) => {
     const { name } = await read(c, requests.name);
-    return c.json(await createProject(db, actor, name), 201);
+    return c.json(await createProject(db, c.get("actor"), name), 201);
   });
   app.patch("/api/projects/:id", async (c) => {
     const { name } = await read(c, requests.name);
-    return c.json(await renameProject(db, actor, idOf(c, "project"), name));
+    return c.json(
+      await renameProject(db, c.get("actor"), idOf(c, "project"), name),
+    );
   });
   app.get("/api/projects/:id/events", async (c) => {
     const { id } = await getProject(db, idOf(c, "project"));
@@ -99,12 +179,18 @@ export function createApp(db: Database, actor: Actor) {
 
   app.post("/api/projects/:id/plans", async (c) => {
     const plan = await read(c, requests.newPlan);
-    return c.json(await createPlan(db, actor, idOf(c, "project"), plan), 201);
+    return c.json(
+      await createPlan(db, c.get("actor"), idOf(c, "project"), plan),
+      201,
+    );
   });
   app.post("/api/projects/:id/import", async (c) => {
     const { file, replaceVersion } = await read(c, requests.importPlan);
     const id = idOf(c, "project");
-    return c.json(await importPlan(db, actor, id, file, replaceVersion), 201);
+    return c.json(
+      await importPlan(db, c.get("actor"), id, file, replaceVersion),
+      201,
+    );
   });
 
   app.get("/api/plans/:id", async (c) =>
@@ -112,38 +198,45 @@ export function createApp(db: Database, actor: Actor) {
   );
   app.put("/api/plans/:id/draft", async (c) => {
     const { version, plan } = await read(c, requests.saveDraft);
-    return c.json(await saveDraft(db, actor, idOf(c, "plan"), version, plan));
+    return c.json(
+      await saveDraft(db, c.get("actor"), idOf(c, "plan"), version, plan),
+    );
   });
   app.post("/api/plans/:id/discard", async (c) => {
     const { version } = await read(c, requests.atVersion);
-    return c.json(await discardDraft(db, actor, idOf(c, "plan"), version));
+    return c.json(
+      await discardDraft(db, c.get("actor"), idOf(c, "plan"), version),
+    );
   });
   app.post("/api/plans/:id/revisions", async (c) => {
     const { version } = await read(c, requests.atVersion);
-    return c.json(await submitDraft(db, actor, idOf(c, "plan"), version), 201);
+    return c.json(
+      await submitDraft(db, c.get("actor"), idOf(c, "plan"), version),
+      201,
+    );
   });
 
   app.get("/api/revisions/:id", async (c) =>
     c.json(await getRevision(db, idOf(c, "revision"))),
   );
   app.post("/api/revisions/:id/approvals", async (c) =>
-    c.json(await approveRevision(db, actor, idOf(c, "revision")), 201),
+    c.json(await approveRevision(db, c.get("actor"), idOf(c, "revision")), 201),
   );
 
   app.post("/api/plans/:id/threads", async (c) => {
     const { target, text } = await read(c, requests.newThread);
     const id = idOf(c, "plan");
-    return c.json(await startThread(db, actor, id, target, text), 201);
+    return c.json(await startThread(db, c.get("actor"), id, target, text), 201);
   });
   app.post("/api/threads/:id/comments", async (c) => {
     const { text } = await read(c, requests.newComment);
     const id = idOf(c, "comment thread");
-    return c.json(await replyToThread(db, actor, id, text), 201);
+    return c.json(await replyToThread(db, c.get("actor"), id, text), 201);
   });
   app.patch("/api/threads/:id", async (c) => {
     const { resolved } = await read(c, requests.resolve);
     const id = idOf(c, "comment thread");
-    return c.json(await resolveThread(db, actor, id, resolved));
+    return c.json(await resolveThread(db, c.get("actor"), id, resolved));
   });
 
   app.get("/api/projects/:id/glossary", async (c) =>
@@ -151,18 +244,25 @@ export function createApp(db: Database, actor: Actor) {
   );
   app.post("/api/projects/:id/glossary", async (c) => {
     const entry = await read(c, requests.newTerm);
-    return c.json(await addTerm(db, actor, idOf(c, "project"), entry), 201);
+    return c.json(
+      await addTerm(db, c.get("actor"), idOf(c, "project"), entry),
+      201,
+    );
   });
   app.get("/api/glossary/:id/history", async (c) =>
     c.json(await termHistory(db, idOf(c, "term"))),
   );
   app.put("/api/glossary/:id", async (c) => {
     const { version, entry } = await read(c, requests.editTerm);
-    return c.json(await updateTerm(db, actor, idOf(c, "term"), version, entry));
+    return c.json(
+      await updateTerm(db, c.get("actor"), idOf(c, "term"), version, entry),
+    );
   });
   app.delete("/api/glossary/:id", async (c) => {
     const { version } = await read(c, requests.atVersion);
-    return c.json(await deleteTerm(db, actor, idOf(c, "term"), version));
+    return c.json(
+      await deleteTerm(db, c.get("actor"), idOf(c, "term"), version),
+    );
   });
 
   app.all("/api/*", () => {

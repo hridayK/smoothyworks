@@ -60,8 +60,8 @@ test("server.START.1: it starts again after a crash", async () => {
 test("server.START.1: the canvas is served with the API", async () => {
   await writeFile(join(folder, "index.html"), "<p>canvas</p>");
   const { url } = await run(folder);
-  for (const path of ["/", "/plans/some-id"]) {
+  for (const path of ["/", "/plans/some-id", "/sign-in"]) {
     expect(await (await fetch(url + path)).text()).toBe("<p>canvas</p>");
   }
-  expect((await fetch(`${url}/api/nothing`)).status).toBe(404);
+  expect((await fetch(`${url}/api/nothing`)).status).toBe(401);
 });

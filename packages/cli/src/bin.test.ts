@@ -1,0 +1,68 @@
+import { type ChildProcess, execFile, spawn } from "node:child_process";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
+import { afterAll, beforeAll, expect, test } from "vitest";
+
+const bin = fileURLToPath(new URL("./bin.ts", import.meta.url));
+let folder: string;
+let server: ChildProcess;
+let printed = "";
+let env: NodeJS.ProcessEnv;
+
+const startArgs = ["start", "--port", "0", "--canvas-at", "127.0.0.1:5173"];
+const run = (...args: string[]) =>
+  promisify(execFile)(process.execPath, [bin, ...args], { env });
+
+beforeAll(async () => {
+  folder = await mkdtemp(join(tmpdir(), "planner-cli-"));
+  env = { ...process.env, PLANNER_DATA_DIR: folder };
+  server = spawn(process.execPath, [bin, ...startArgs], { env });
+  await new Promise<void>((resolve, reject) => {
+    server.stdout?.on("data", (data) => {
+      printed += data;
+      if (printed.includes("Ctrl+C")) resolve();
+    });
+    server.once("exit", () => reject(new Error(`It stopped: ${printed}`)));
+  });
+});
+afterAll(async () => {
+  const stopped = new Promise((resolve) => server.once("exit", resolve));
+  server.kill();
+  await stopped;
+  await rm(folder, { recursive: true, force: true, maxRetries: 5 });
+});
+
+const linkIn = (text: string) =>
+  text.match(/http:\/\/127\.0\.0\.1:5173\/sign-in#([\w-]{43})\s/)?.[1];
+
+test("auth.PERSON.1: start prints a link, and a second start prints a new one", async () => {
+  const first = linkIn(printed);
+  expect(first).toBeDefined();
+  const { stdout } = await run(...startArgs);
+  expect(stdout).toContain("already running at http://127.0.0.1:");
+  expect(linkIn(stdout)).toBeDefined();
+  expect(linkIn(stdout)).not.toBe(first);
+});
+
+test("auth.AGENT.1: a token is created, listed and revoked", async () => {
+  const url = printed.match(/running at (\S+)/)?.[1];
+  const { stdout } = await run("token", "create", "Claude Code");
+  const token = stdout.trim();
+  expect(token).toMatch(/^planner_[\w-]{43}$/);
+  const status = async () =>
+    (
+      await fetch(`${url}/api/projects`, {
+        headers: { authorization: `Bearer ${token}` },
+      })
+    ).status;
+  expect(await status()).toBe(200);
+  const list = (await run("token", "list")).stdout;
+  expect(list).toContain("Claude Code  (active");
+  expect(list).not.toContain(token);
+  await run("token", "revoke", list.split(" ")[0] ?? "");
+  expect(await status()).toBe(401);
+  await expect(run("token", "revoke", "nonsense")).rejects.toThrow("not found");
+});
