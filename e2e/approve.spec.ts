@@ -35,3 +35,51 @@ test("approve.SIGN.1: a revision is approved after a warning, and new edits need
   await button(page, "Submit").click();
   await expect(page.getByText("Revision 2, not approved")).toBeVisible();
 });
+
+test("approve.DIFF.1: comparing marks what was added, removed and changed", async ({
+  page,
+}) => {
+  await open(page);
+  await button(page, "Submit").click();
+  await expect(button(page, "Compare")).toBeDisabled();
+
+  const details = page.getByRole("complementary", { name: "Details" });
+  const outline = page.getByRole("navigation", { name: "Outline" });
+  await outline.getByRole("button", { name: "notifications.QUEUE.1" }).click();
+  await details.getByLabel("What the code should do").fill("New words.");
+  await details.getByLabel("What the code should do").blur();
+  await outline.getByRole("button", { name: "notifications.QUEUE.2" }).click();
+  await button(page, "Retire step").click();
+  await button(page, "Add node").click();
+  await details.getByLabel("Title").fill("Audit log");
+  await details.getByLabel("Title").press("Enter");
+  const node = (id: string) =>
+    page.locator(`.react-flow__node[data-id="${id}"]`);
+  await node("channels").click();
+  await page.keyboard.press("Delete");
+  await button(page, "Compare").click();
+
+  const step = (id: string) => page.locator(`[data-step="${id}"]`);
+  await expect(step("notifications.QUEUE.1")).toContainText("Changed");
+  await expect(step("notifications.QUEUE.2")).toContainText("Removed");
+  await expect(node("channels")).toContainText("Removed");
+  await expect(nodes(page).filter({ hasText: "Audit log" })).toContainText(
+    "Added",
+  );
+  const changes = page.getByRole("complementary", { name: "Changes" });
+  const renamed = changes
+    .getByRole("listitem")
+    .filter({ hasText: "notifications.QUEUE.1" });
+  await expect(renamed).toHaveCount(1);
+  await expect(renamed.locator("del")).toContainText("Partition by user ID");
+  await expect(renamed.locator("ins")).toHaveText("New words.");
+
+  await page.keyboard.press("Control+z");
+  await expect(node("channels")).toContainText("Removed");
+  await page
+    .getByRole("combobox", { name: "To", exact: true })
+    .selectOption("Revision 1");
+  await expect(changes).toContainText("Both versions say the same.");
+  await button(page, "Compare").click();
+  await expect(node("channels")).toHaveCount(0);
+});

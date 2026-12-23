@@ -1,7 +1,7 @@
 import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { type Database, migrationsFolder, openDatabase } from "./database.ts";
 import { dataFolder } from "./dataFolder.ts";
@@ -58,8 +58,24 @@ test("server.STORE.1: a database from the first version is brought up to date", 
 
   const id = await use(
     "upgrade",
-    async (db) =>
-      (await db.insert(projects).values({ name: "Kept" }).returning())[0]?.id,
+    async (db) => {
+      const kept = await db
+        .insert(projects)
+        .values({ name: "Kept" })
+        .returning();
+      // An approval from before they were signed must not stop the update.
+      await db.execute(sql`INSERT INTO people (name) VALUES ('P')`);
+      await db.execute(sql`
+        INSERT INTO plans (project_id, feature) SELECT id, 'f' FROM projects`);
+      await db.execute(sql`
+        INSERT INTO revisions
+          (plan_id, number, content, content_hash, author_kind, author_id)
+        SELECT id, 1, '{}', 'h', 'person', gen_random_uuid() FROM plans`);
+      await db.execute(sql`
+        INSERT INTO approvals (revision_id, approver_id)
+        SELECT revisions.id, people.id FROM revisions, people`);
+      return kept[0]?.id;
+    },
     old,
   );
   const kept = await use("upgrade", (db) =>

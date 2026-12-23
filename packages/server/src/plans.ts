@@ -5,6 +5,7 @@ import {
   type PlanFile,
   type PlanView,
   type RevisionSummary,
+  type RevisionView,
   verifyApproval,
 } from "@planner/schema";
 import { and, asc, desc, eq } from "drizzle-orm";
@@ -358,7 +359,10 @@ export function submitDraft(
   });
 }
 
-export async function getRevision(db: Database, id: string) {
+export async function getRevision(
+  db: Database,
+  id: string,
+): Promise<RevisionView> {
   const [revision] = await db
     .select()
     .from(revisions)

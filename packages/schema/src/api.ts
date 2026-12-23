@@ -90,6 +90,14 @@ export type AuditEvent = {
   createdAt: string;
 };
 
+export type RevisionView = {
+  id: string;
+  planId: string;
+  number: number;
+  contentHash: string;
+  plan: Plan;
+};
+
 /** The body of every failed request. */
 export type ApiProblem = {
   code:

@@ -5,6 +5,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { ApiError, api, messageOf } from "./api.ts";
 import { autoLayout, NODE_HEIGHT, NODE_WIDTH } from "./canvas/layout.ts";
 import { fitOptions, PlanCanvas } from "./canvas/PlanCanvas.tsx";
+import { Compare } from "./compare/Compare.tsx";
 import { Details } from "./details/Details.tsx";
 import { DraftSaver, type SaveStatus } from "./edit/draftSaver.ts";
 import {
@@ -70,6 +71,8 @@ export function Editor({ view, onReload }: EditorProps) {
   const [problem, setProblem] = useState<string | null>(null);
   const [asText, setAsText] = useState(false);
   const [showGlossary, setShowGlossary] = useState(false);
+  const [comparing, setComparing] = useState(false);
+  const canCompare = view.revisions.length > (view.changed ? 0 : 1);
   const projectId = view.project.id;
   const { data: terms = NO_TERMS } = useQuery({
     queryKey: ["glossary", projectId],
@@ -182,6 +185,7 @@ export function Editor({ view, onReload }: EditorProps) {
   }
 
   useEffect(() => {
+    if (comparing) return; // Nothing can be edited then.
     function onKeyDown(event: KeyboardEvent) {
       const at = event.target as HTMLElement;
       if (at.closest("input, textarea, select")) return;
@@ -204,7 +208,7 @@ export function Editor({ view, onReload }: EditorProps) {
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [selected, edit, undo, redo]);
+  }, [comparing, selected, edit, undo, redo]);
 
   return (
     <div className="flex h-full flex-col bg-page text-ink">
@@ -219,31 +223,40 @@ export function Editor({ view, onReload }: EditorProps) {
             <span role="status">{SAVE_LABEL[saving]}</span>
           </p>
         </div>
-        <Button onClick={undo} disabled={!history.canUndo}>
+        <Button onClick={undo} disabled={comparing || !history.canUndo}>
           Undo
         </Button>
-        <Button onClick={redo} disabled={!history.canRedo}>
+        <Button onClick={redo} disabled={comparing || !history.canRedo}>
           Redo
         </Button>
-        <Button onClick={addAtCentre} disabled={asText}>
+        <Button onClick={addAtCentre} disabled={asText || comparing}>
           Add node
         </Button>
-        <Button onClick={tidy} disabled={asText}>
+        <Button onClick={tidy} disabled={asText || comparing}>
           Tidy
         </Button>
         <Button onClick={() => download({ plan, comments: threads })}>
           Export
         </Button>
-        <Button onClick={() => setAsText(!asText)}>
+        <Button onClick={() => setAsText(!asText)} disabled={comparing}>
           {asText ? "Show graph" : "Show text"}
         </Button>
         <Button
           aria-pressed={showGlossary}
-          disabled={asText}
+          disabled={asText || comparing}
           onClick={() => setShowGlossary(!showGlossary)}
         >
           Glossary
         </Button>
+        {view.revisions.length > 0 && (
+          <Button
+            aria-pressed={comparing}
+            disabled={!comparing && !canCompare}
+            onClick={() => setComparing(!comparing)}
+          >
+            Compare
+          </Button>
+        )}
         {view.changed && view.revisions.length > 0 && (
           <Button onClick={discard}>Discard edits</Button>
         )}
@@ -268,7 +281,14 @@ export function Editor({ view, onReload }: EditorProps) {
           <Button onClick={() => setProblem(null)}>Dismiss</Button>
         </Alert>
       )}
-      {asText ? (
+      {comparing ? (
+        <GlossaryProvider terms={terms}>
+          <Compare
+            revisions={view.revisions}
+            draft={view.changed ? plan : null}
+          />
+        </GlossaryProvider>
+      ) : asText ? (
         <main className="min-h-0 flex-1 overflow-y-auto">
           <pre className="mx-auto max-w-3xl px-6 py-8 font-sans whitespace-pre-wrap">
             {planText(plan)}

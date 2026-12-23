@@ -1,4 +1,4 @@
-import type { Plan, Thread } from "@planner/schema";
+import type { ItemChange, Plan, Thread } from "@planner/schema";
 import {
   Background,
   Controls,
@@ -39,7 +39,22 @@ export type PlanCanvasProps = {
   onMove: (nodeId: string, to: Point) => void;
   onConnect: (from: string, to: string) => void;
   canConnect: (from: string, to: string) => boolean;
+  /** Marks what changed. The plan can then be looked at, but not edited. */
+  changes?: ItemChange[];
 };
+
+const NO_CHANGES: ItemChange[] = [];
+
+function nodesWithStepChanges(plan: Plan, changes: ItemChange[]) {
+  const steps = new Set(
+    changes.filter(({ kind }) => kind === "step").map(({ id }) => id),
+  );
+  return new Set(
+    plan.steps.flatMap(({ id, nodeId }) =>
+      nodeId && steps.has(id) ? [nodeId] : [],
+    ),
+  );
+}
 
 // canvas.VIEW.1
 export function PlanCanvas({
@@ -51,12 +66,16 @@ export function PlanCanvas({
   onMove,
   onConnect,
   canConnect,
+  changes = NO_CHANGES,
 }: PlanCanvasProps) {
+  const editable = changes === NO_CHANGES;
   const flow = useReactFlow();
   const [sizes, setSizes] = useState<Record<string, Size>>({});
 
   const [drag, setDrag] = useState<{ id: string; at: Point } | null>(null);
-  const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(() =>
+    nodesWithStepChanges(plan, changes),
+  );
 
   const onToggle = useCallback((nodeId: string) => {
     setExpanded((old) => {
@@ -75,6 +94,13 @@ export function PlanCanvas({
     [onSelect],
   );
   const selectedStep = selected?.kind === "step" ? selected.id : null;
+
+  const changeOf = useMemo(() => {
+    const known = new Map(
+      changes.map(({ kind, id, change }) => [`${kind}:${id}`, change]),
+    );
+    return (kind: ItemChange["kind"], id: string) => known.get(`${kind}:${id}`);
+  }, [changes]);
 
   const saved = useMemo(() => positionsOf(plan), [plan]);
 
@@ -106,6 +132,13 @@ export function PlanCanvas({
             stepComments: Object.fromEntries(
               steps.map(({ id }) => [id, openCount(threads, "step", id)]),
             ),
+            change: changeOf("node", node.id),
+            stepChanges: Object.fromEntries(
+              steps.flatMap(({ id }) => {
+                const change = changeOf("step", id);
+                return change ? [[id, change]] : [];
+              }),
+            ),
             expanded: expanded.has(node.id),
             onToggle,
             selectedStep,
@@ -126,6 +159,7 @@ export function PlanCanvas({
       selected,
       selectedStep,
       onSelectStep,
+      changeOf,
     ],
   );
 
@@ -141,12 +175,13 @@ export function PlanCanvas({
             link,
             onSelectLink,
             comments: openCount(threads, "link", link.id),
+            change: changeOf("link", link.id),
           },
           selected: isTarget(selected, "link", link.id),
           markerEnd,
         }),
       ),
-    [plan.links, threads, selected, onSelectLink],
+    [plan.links, threads, selected, onSelectLink, changeOf],
   );
 
   // canvas.OUTLINE.1
@@ -227,6 +262,8 @@ export function PlanCanvas({
       onNodeClick={(_, node) => onSelect({ kind: "node", id: node.id })}
       onEdgeClick={(_, edge) => onSelect({ kind: "link", id: edge.id })}
       onPaneClick={() => onSelect(null)}
+      nodesDraggable={editable}
+      nodesConnectable={editable}
       elevateNodesOnSelect={false}
       deleteKeyCode={null}
       selectionKeyCode={null}

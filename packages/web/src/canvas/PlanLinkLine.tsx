@@ -1,4 +1,4 @@
-import type { PlanLink } from "@planner/schema";
+import type { Change, PlanLink } from "@planner/schema";
 import {
   BaseEdge,
   type Edge,
@@ -7,9 +7,15 @@ import {
   getBezierPath,
 } from "@xyflow/react";
 import { CommentCount } from "../comments/CommentCount.tsx";
+import { CHANGES, ChangeLabel } from "./changes.tsx";
 
 export type PlanFlowEdge = Edge<
-  { link: PlanLink; onSelectLink: (linkId: string) => void; comments: number },
+  {
+    link: PlanLink;
+    onSelectLink: (linkId: string) => void;
+    comments: number;
+    change?: Change | undefined;
+  },
   "plan"
 >;
 
@@ -19,16 +25,18 @@ export function PlanLinkLine(props: EdgeProps<PlanFlowEdge>) {
   const label = data?.link.label;
   const onSelectLink = data?.onSelectLink;
   const comments = data?.comments ?? 0;
+  const change = data?.change;
+  const line = change
+    ? `stroke-2! ${CHANGES[change].line}`
+    : "stroke-edge! stroke-[1.5]!";
   return (
     <>
       <BaseEdge
         path={path}
         {...(markerEnd && { markerEnd })}
-        className={
-          selected ? "stroke-accent! stroke-3!" : "stroke-edge! stroke-[1.5]!"
-        }
+        className={selected ? "stroke-accent! stroke-3!" : line}
       />
-      {(label || comments > 0) && (
+      {(label || comments > 0 || change) && (
         <EdgeLabelRenderer>
           <button
             type="button"
@@ -40,7 +48,8 @@ export function PlanLinkLine(props: EdgeProps<PlanFlowEdge>) {
               transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)`,
             }}
           >
-            {label} <CommentCount count={comments} />
+            {label} <ChangeLabel change={change} />{" "}
+            <CommentCount count={comments} />
           </button>
         </EdgeLabelRenderer>
       )}
