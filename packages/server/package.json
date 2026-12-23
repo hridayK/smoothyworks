@@ -6,6 +6,7 @@
   "license": "Apache-2.0",
   "exports": {
     ".": "./src/index.ts",
+    "./backup": "./src/backup.ts",
     "./start": "./src/start.ts"
   },
   "scripts": {

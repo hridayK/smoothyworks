@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -12,6 +13,9 @@ export type Database = PgDatabase<PgQueryResultHKT>;
 export const migrationsFolder = fileURLToPath(
   new URL("../migrations", import.meta.url),
 );
+
+/** Whether a data folder has a database in it. */
+export const hasData = (folder: string) => existsSync(join(folder, "database"));
 
 // server.STORE.1
 /** Opens the database in a folder and brings its tables up to date. */

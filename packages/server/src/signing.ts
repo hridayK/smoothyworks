@@ -43,10 +43,16 @@ async function protect(file: string) {
 async function createKey(file: string): Promise<string> {
   const { privateKey } = generateKeyPairSync("ed25519");
   const pem = privateKey.export({ type: "pkcs8", format: "pem" }).toString();
+  await saveKey(file, pem);
+  return pem;
+}
+
+/** Writes a new file that only the current user can open. */
+export async function saveKey(file: string, text: string) {
   const handle = await open(file, "wx", 0o600);
   try {
     await protect(file); // Before the key is in it.
-    await handle.writeFile(pem);
+    await handle.writeFile(text);
     await handle.sync();
   } catch (error) {
     await handle.close();
@@ -54,7 +60,6 @@ async function createKey(file: string): Promise<string> {
     throw error;
   }
   await handle.close();
-  return pem;
 }
 
 // approve.SIGN.1
