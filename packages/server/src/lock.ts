@@ -15,6 +15,8 @@ export type Running = {
   secret: string;
 };
 
+export const DEFAULT_PORT = 4317;
+
 const FILE = "running.json";
 
 /** Thrown when the data folder is in use, because PGlite allows one user. */

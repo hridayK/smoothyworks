@@ -1,18 +1,19 @@
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { networkInterfaces, tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, expect, test } from "vitest";
+import { afterAll, afterEach, beforeAll, expect, test } from "vitest";
 import { start } from "./start.ts";
 
 let folder: string;
 const running: { close: () => Promise<void> }[] = [];
-beforeEach(async () => {
+// One folder for every test, because making a database takes seconds.
+beforeAll(async () => {
   folder = await mkdtemp(join(tmpdir(), "planner-start-"));
 });
 afterEach(async () => {
   for (const server of running.splice(0)) await server.close();
-  await rm(folder, { recursive: true, force: true });
 });
+afterAll(() => rm(folder, { recursive: true, force: true }));
 
 async function run(webFolder?: string) {
   const server = await start({

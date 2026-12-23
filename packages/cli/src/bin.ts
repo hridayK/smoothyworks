@@ -2,12 +2,7 @@
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { type AgentToken, PRODUCT_NAME } from "@planner/schema";
-import {
-  AlreadyRunning,
-  DEFAULT_PORT,
-  dataFolder,
-  start,
-} from "@planner/server";
+import { AlreadyRunning, DEFAULT_PORT, dataFolder } from "@planner/server";
 import { Command, InvalidArgumentError } from "commander";
 import { ask, signInLink } from "./local.ts";
 
@@ -44,6 +39,7 @@ program
       program.error('The canvas is not built yet. Run "pnpm build" first.');
     }
     try {
+      const { start } = await import("@planner/server/start");
       const server = await start({
         folder: dataFolder(),
         port: options.port,

@@ -27,7 +27,8 @@ beforeAll(async () => {
     });
     server.once("exit", () => reject(new Error(`It stopped: ${printed}`)));
   });
-});
+  // It makes a database on disk, which is slow while other tests do the same.
+}, 60_000);
 afterAll(async () => {
   const stopped = new Promise((resolve) => server.once("exit", resolve));
   server.kill();

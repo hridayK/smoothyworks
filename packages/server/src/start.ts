@@ -11,7 +11,6 @@ import { openSigner } from "./signing.ts";
 
 /** Only this computer can reach this address. */
 const HOST = "127.0.0.1";
-export const DEFAULT_PORT = 4317;
 
 export type StartOptions = {
   folder: string;
