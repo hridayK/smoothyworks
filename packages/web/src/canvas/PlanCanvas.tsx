@@ -8,7 +8,7 @@ import {
   ReactFlow,
 } from "@xyflow/react";
 import { useCallback, useMemo, useState } from "react";
-import { makeRoom, type Positions } from "./layout.ts";
+import { makeRoom, positionsOf } from "./layout.ts";
 import { type PlanFlowEdge, PlanLinkLine } from "./PlanLinkLine.tsx";
 import { type PlanFlowNode, PlanNodeCard } from "./PlanNodeCard.tsx";
 
@@ -20,7 +20,7 @@ const markerEnd = {
   width: 18,
   height: 18,
 };
-const fitOptions: FitViewOptions = { maxZoom: 1, padding: "8%" };
+export const fitOptions: FitViewOptions = { maxZoom: 1, padding: "8%" };
 
 type Size = { width: number; height: number };
 
@@ -40,13 +40,7 @@ export function PlanCanvas({ plan }: PlanCanvasProps) {
     });
   }, []);
 
-  const saved = useMemo(
-    (): Positions =>
-      Object.fromEntries(
-        plan.nodes.map(({ id }) => [id, plan.layout[id] ?? { x: 0, y: 0 }]),
-      ),
-    [plan.nodes, plan.layout],
-  );
+  const saved = useMemo(() => positionsOf(plan), [plan]);
 
   const shown = useMemo(() => {
     const heights = Object.fromEntries(

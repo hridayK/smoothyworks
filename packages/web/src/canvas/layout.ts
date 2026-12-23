@@ -1,3 +1,6 @@
+import { Graph, layout } from "@dagrejs/dagre";
+import type { Plan } from "@planner/schema";
+
 export type Point = { x: number; y: number };
 export type Positions = Record<string, Point>;
 
@@ -42,4 +45,50 @@ export function makeRoom(
     });
   }
   return result;
+}
+
+// canvas.VIEW.3
+/** Places every node from top to bottom, following the links. */
+export function autoLayout(plan: Pick<Plan, "nodes" | "links">): Positions {
+  const graph = new Graph({ multigraph: true });
+  graph.setGraph({ rankdir: "TB", nodesep: 60, ranksep: 70 });
+  graph.setDefaultEdgeLabel(() => ({}));
+  for (const node of plan.nodes) {
+    graph.setNode(node.id, { width: NODE_WIDTH, height: NODE_HEIGHT });
+  }
+  for (const link of plan.links) {
+    const width = Math.min(224, link.label.length * 7 + 16);
+    graph.setEdge(
+      link.from,
+      link.to,
+      { width, height: 24, labelpos: "c" },
+      link.id,
+    );
+  }
+  layout(graph);
+  return Object.fromEntries(
+    plan.nodes.map(({ id }) => {
+      // Dagre gives the centre of each node. The canvas uses the top left.
+      const { x = 0, y = 0 } = graph.node(id);
+      return [
+        id,
+        {
+          x: Math.round(x - NODE_WIDTH / 2),
+          y: Math.round(y - NODE_HEIGHT / 2),
+        },
+      ];
+    }),
+  );
+}
+
+/** Uses saved positions, and automatic ones for nodes that have none. */
+export function positionsOf(plan: Plan): Positions {
+  const missing = plan.nodes.some((node) => !plan.layout[node.id]);
+  const automatic = missing ? autoLayout(plan) : {};
+  return Object.fromEntries(
+    plan.nodes.map(({ id }) => [
+      id,
+      plan.layout[id] ?? automatic[id] ?? { x: 0, y: 0 },
+    ]),
+  );
 }

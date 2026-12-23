@@ -1,4 +1,5 @@
 import { expect, type Page } from "@playwright/test";
+import type { Plan } from "../packages/schema/src/index.ts";
 
 export const nodes = (page: Page) => page.locator(".react-flow__node");
 
@@ -29,4 +30,15 @@ export async function overlaps(page: Page): Promise<string[]> {
         .map((b) => `${a.id} and ${b.id}`),
     );
   });
+}
+
+/** Makes the app open this plan in place of the example. */
+export async function openPlan(page: Page, plan: Plan) {
+  await page.route("**/notifications.json*", (route) =>
+    route.fulfill({
+      contentType: "text/javascript",
+      body: `export default ${JSON.stringify(plan)}`,
+    }),
+  );
+  await open(page, plan.nodes.length);
 }

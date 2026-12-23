@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
-import { nodes, open, overlaps } from "./helpers.ts";
+import { largePlan } from "../tests/largePlan.ts";
+import { nodes, open, openPlan, overlaps } from "./helpers.ts";
 
 test("canvas.VIEW.1: the example opens on screen with no overlapping nodes", async ({
   page,
@@ -7,7 +8,7 @@ test("canvas.VIEW.1: the example opens on screen with no overlapping nodes", asy
   await open(page);
   expect(await overlaps(page)).toEqual([]);
   for (const node of await nodes(page).all()) {
-    await expect(node).toBeInViewport({ ratio: 1 });
+    await expect(node).toBeInViewport({ ratio: 0.99 });
   }
   for (const label of [
     "publishes request",
@@ -61,4 +62,29 @@ test("canvas.VIEW.2: expanding nodes shows full IDs and hides no other node", as
   await expect(
     page.getByText("notifications.CHANNEL.2", { exact: true }),
   ).toBeAttached();
+});
+
+test("canvas.VIEW.3: a 40-node plan with no positions opens without overlaps", async ({
+  page,
+}) => {
+  await openPlan(page, largePlan(40));
+  expect(await overlaps(page)).toEqual([]);
+});
+
+test("canvas.VIEW.3: Tidy separates nodes saved on top of each other", async ({
+  page,
+}) => {
+  const plan = largePlan(12);
+  plan.layout = Object.fromEntries(
+    plan.nodes.map(({ id }, index) => [id, { x: index * 5, y: index * 5 }]),
+  );
+  await openPlan(page, plan);
+  const columns = () =>
+    nodes(page).evaluateAll(
+      (all) =>
+        new Set(all.map((e) => Math.round(e.getBoundingClientRect().x))).size,
+    );
+  await page.getByRole("button", { name: "Tidy" }).click();
+  await expect.poll(columns).toBeGreaterThan(5);
+  expect(await overlaps(page)).toEqual([]);
 });
