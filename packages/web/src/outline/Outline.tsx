@@ -1,6 +1,7 @@
 import type { Plan } from "@planner/schema";
 import { type KeyboardEvent, useRef, useState } from "react";
 import { isTarget, type Target } from "../target.ts";
+import { inputClass } from "../ui.tsx";
 import { searchOutline, searchRetired } from "./search.ts";
 
 type OutlineProps = {
@@ -39,23 +40,23 @@ export function Outline({ plan, selected, onSelect }: OutlineProps) {
   }
 
   const itemClass = (active: boolean) =>
-    `block w-full rounded-md px-2 py-1.5 text-left ${
+    `block w-full rounded-md py-1.5 pr-2 text-left ${
       active
-        ? "bg-blue-100 dark:bg-blue-950"
-        : "hover:bg-stone-200/70 dark:hover:bg-stone-800"
+        ? "border-l-4 border-accent bg-selected pl-1"
+        : "pl-2 hover:bg-hover"
     }`;
 
   return (
     <nav
       aria-label="Outline"
-      className="flex w-72 shrink-0 flex-col border-r border-stone-200 dark:border-stone-800"
+      className="flex w-72 shrink-0 flex-col border-r border-line"
     >
       <div className="p-3">
         <input
           type="search"
           aria-label="Search nodes and steps"
           placeholder="Search by ID or words"
-          className="w-full rounded-md border border-stone-300 bg-white px-3 py-1.5 text-sm dark:border-stone-700 dark:bg-stone-900"
+          className={`w-full ${inputClass}`}
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           onKeyDown={(event) => {
@@ -74,9 +75,7 @@ export function Outline({ plan, selected, onSelect }: OutlineProps) {
         onKeyDown={moveInList}
       >
         {groups.length === 0 && retired.length === 0 && (
-          <p className="px-2 text-stone-600 dark:text-stone-400">
-            Nothing matches this search.
-          </p>
+          <p className="px-2 text-muted">Nothing matches this search.</p>
         )}
         <ul className="space-y-2">
           {groups.map(({ node, steps }) => (
@@ -96,7 +95,7 @@ export function Outline({ plan, selected, onSelect }: OutlineProps) {
                       className={itemClass(isTarget(selected, "step", step.id))}
                       onClick={() => onSelect({ kind: "step", id: step.id })}
                     >
-                      <span className="block font-mono text-xs text-stone-600 dark:text-stone-400">
+                      <span className="block font-mono text-xs text-muted">
                         {step.id}
                       </span>
                       <span className="line-clamp-2">{step.text}</span>
@@ -109,9 +108,7 @@ export function Outline({ plan, selected, onSelect }: OutlineProps) {
         </ul>
         {retired.length > 0 && (
           <section aria-label="Retired steps" className="mt-4">
-            <h2 className="px-2 font-medium text-stone-600 dark:text-stone-400">
-              Retired
-            </h2>
+            <h2 className="px-2 font-medium text-muted">Retired</h2>
             <ul>
               {retired.map((step) => (
                 <li key={step.id}>
@@ -120,7 +117,7 @@ export function Outline({ plan, selected, onSelect }: OutlineProps) {
                     className={itemClass(isTarget(selected, "step", step.id))}
                     onClick={() => onSelect({ kind: "step", id: step.id })}
                   >
-                    <span className="block font-mono text-xs text-stone-600 line-through dark:text-stone-400">
+                    <span className="block font-mono text-xs text-muted line-through">
                       {step.id}
                     </span>
                     <span className="line-clamp-2">{step.text}</span>

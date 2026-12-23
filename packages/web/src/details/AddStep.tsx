@@ -1,7 +1,7 @@
 import type { Plan } from "@planner/schema";
 import { type FormEvent, useState } from "react";
 import { addStep, nextStepId, SECTION_PATTERN } from "../edit/edits.ts";
-import { Button } from "../ui.tsx";
+import { Button, inputClass } from "../ui.tsx";
 
 type AddStepProps = {
   plan: Plan;
@@ -26,8 +26,7 @@ export function AddStep({ plan, nodeId, onEdit }: AddStepProps) {
     setText("");
   }
 
-  const input =
-    "mt-1 block w-full rounded-md border border-stone-300 bg-white px-3 py-1.5 text-sm font-normal dark:border-stone-700 dark:bg-stone-900";
+  const input = `mt-1 block w-full font-normal ${inputClass}`;
 
   return (
     <form onSubmit={submit} className="space-y-3">
@@ -43,7 +42,7 @@ export function AddStep({ plan, nodeId, onEdit }: AddStepProps) {
           }
         />
       </label>
-      <p className="text-sm text-stone-600 dark:text-stone-400">
+      <p className="text-sm text-muted">
         {valid ? (
           <>
             Its ID will be{" "}

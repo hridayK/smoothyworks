@@ -1,7 +1,7 @@
 import type { Comment, Target, Thread } from "@planner/schema";
 import { type FormEvent, useState } from "react";
 import { isTarget } from "../target.ts";
-import { Button } from "../ui.tsx";
+import { Button, inputClass } from "../ui.tsx";
 import { reply, setResolved, startThread } from "./threads.ts";
 
 type CommentsProps = {
@@ -26,17 +26,17 @@ export function Comments({ target, threads, onChange }: CommentsProps) {
   return (
     <section
       aria-label="Comments"
-      className="space-y-4 border-t border-stone-200 pt-5 dark:border-stone-800"
+      className="space-y-4 border-t border-line pt-5"
     >
       <h3 className="font-semibold">Comments</h3>
       {here.map((thread) => (
         <article
           key={thread.id}
-          className="space-y-3 rounded-lg border border-stone-200 p-3 text-sm dark:border-stone-800"
+          className="space-y-3 rounded-lg border border-line p-3 text-sm"
         >
           {thread.comments.map((comment) => (
             <div key={comment.id}>
-              <div className="text-xs text-stone-600 dark:text-stone-400">
+              <div className="text-xs text-muted">
                 {comment.author === "you" ? "You" : comment.author},{" "}
                 {new Date(comment.createdAt).toLocaleString([], {
                   dateStyle: "medium",
@@ -48,9 +48,7 @@ export function Comments({ target, threads, onChange }: CommentsProps) {
           ))}
           {thread.resolved ? (
             <div className="flex items-center justify-between">
-              <span className="text-stone-600 dark:text-stone-400">
-                Resolved
-              </span>
+              <span className="text-muted">Resolved</span>
               <Button
                 onClick={() =>
                   onChange((t) => setResolved(t, thread.id, false))
@@ -110,7 +108,7 @@ function Write({ label, action, onSend }: WriteProps) {
         aria-label={label}
         placeholder={label}
         rows={2}
-        className="block w-full rounded-md border border-stone-300 bg-white px-3 py-1.5 text-sm dark:border-stone-700 dark:bg-stone-900"
+        className={`block w-full ${inputClass}`}
         value={text}
         onChange={(event) => setText(event.target.value)}
       />

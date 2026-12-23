@@ -18,6 +18,7 @@ import { Outline } from "./outline/Outline.tsx";
 import { planText } from "./planText.ts";
 import { download, load, readFile, save } from "./storage.ts";
 import type { Target } from "./target.ts";
+import { ThemePicker } from "./theme/ThemePicker.tsx";
 import { Button } from "./ui.tsx";
 
 type Opened = { key: number; file: PlanFile; problem: string | null };
@@ -139,8 +140,8 @@ function Editor({ initial, initialProblem, onImport }: EditorProps) {
   }, [selected, edit, undo, redo]);
 
   return (
-    <div className="flex h-full flex-col bg-stone-50 text-stone-900 dark:bg-stone-950 dark:text-stone-100">
-      <header className="flex items-center gap-2 border-b border-stone-200 px-4 py-2 dark:border-stone-800">
+    <div className="flex h-full flex-col bg-page text-ink">
+      <header className="flex items-center gap-2 border-b border-line px-4 py-2">
         <h1 className="mr-auto truncate font-semibold">{plan.title}</h1>
         <Button onClick={undo} disabled={!history.canUndo}>
           Undo
@@ -169,11 +170,12 @@ function Editor({ initial, initialProblem, onImport }: EditorProps) {
         <Button onClick={() => setAsText(!asText)}>
           {asText ? "Show graph" : "Show text"}
         </Button>
+        <ThemePicker />
       </header>
       {problem && (
         <div
           role="alert"
-          className="flex items-center gap-3 bg-red-100 px-4 py-2 text-sm text-red-900 dark:bg-red-950 dark:text-red-100"
+          className="flex items-center gap-3 bg-danger px-4 py-2 text-sm text-on-danger"
         >
           <span className="mr-auto">{problem}</span>
           <Button onClick={() => setProblem(null)}>Dismiss</Button>

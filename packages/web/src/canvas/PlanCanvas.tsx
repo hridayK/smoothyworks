@@ -20,7 +20,8 @@ const nodeTypes = { plan: PlanNodeCard };
 const edgeTypes = { plan: PlanLinkLine };
 const markerEnd = {
   type: MarkerType.ArrowClosed,
-  color: "#8c857f",
+  // Leaves the colour to --xy-edge-stroke in styles.css.
+  color: null,
   width: 18,
   height: 18,
 };

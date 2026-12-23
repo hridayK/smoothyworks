@@ -25,9 +25,7 @@ export function PlanLinkLine(props: EdgeProps<PlanFlowEdge>) {
         path={path}
         {...(markerEnd && { markerEnd })}
         className={
-          selected
-            ? "stroke-blue-500! stroke-2!"
-            : "stroke-stone-400! stroke-[1.5]! dark:stroke-stone-500!"
+          selected ? "stroke-accent! stroke-3!" : "stroke-edge! stroke-[1.5]!"
         }
       />
       {(label || comments > 0) && (
@@ -35,7 +33,7 @@ export function PlanLinkLine(props: EdgeProps<PlanFlowEdge>) {
           <button
             type="button"
             onClick={() => onSelectLink?.(props.id)}
-            className="nodrag nopan pointer-events-auto absolute max-w-56 rounded-md bg-stone-50 px-2 py-0.5 text-center text-sm text-stone-700 dark:bg-stone-950 dark:text-stone-300"
+            className="nodrag nopan pointer-events-auto absolute max-w-56 rounded-md bg-page px-2 py-0.5 text-center text-sm text-ink"
             style={{
               // The canvas lifts a selected line, so its label goes above it.
               ...(selected && { zIndex: 1001 }),

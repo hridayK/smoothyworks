@@ -31,16 +31,14 @@ export function PlanNodeCard({ data, selected }: NodeProps<PlanFlowNode>) {
   );
   return (
     <div
-      className={`w-80 rounded-xl border bg-white shadow-sm dark:bg-stone-900 ${
-        selected
-          ? "border-blue-500 ring-2 ring-blue-500/30"
-          : "border-stone-300 dark:border-stone-700"
+      className={`w-80 rounded-xl border bg-surface shadow-sm ${
+        selected ? "border-accent outline-2 outline-accent" : "border-control"
       }`}
     >
       <Handle
         type="target"
         position={Position.Top}
-        className="size-3! border-2! border-white! bg-stone-500! dark:border-stone-900!"
+        className="size-3! border-2! border-surface! bg-edge!"
       />
       <div className="flex h-20 items-center gap-3 px-4">
         <NodeIcon type={node.type} />
@@ -48,14 +46,14 @@ export function PlanNodeCard({ data, selected }: NodeProps<PlanFlowNode>) {
           <div className="truncate font-semibold" title={node.title}>
             {node.title}
           </div>
-          <div className="text-sm text-stone-600 dark:text-stone-400">
+          <div className="text-sm text-muted">
             {NODE_KINDS[node.type].label} · {stepCount(steps.length)}
           </div>
         </div>
         <CommentCount count={allComments} />
         <button
           type="button"
-          className="nodrag flex size-8 shrink-0 items-center justify-center rounded-md text-stone-600 hover:bg-stone-100 dark:text-stone-400 dark:hover:bg-stone-800"
+          className="nodrag flex size-8 shrink-0 items-center justify-center rounded-md text-muted hover:bg-hover"
           aria-expanded={expanded}
           aria-label={`Steps of ${node.title}`}
           onClick={(event) => {
@@ -73,11 +71,9 @@ export function PlanNodeCard({ data, selected }: NodeProps<PlanFlowNode>) {
         </button>
       </div>
       {expanded && (
-        <div className="border-t border-stone-200 px-4 py-3 dark:border-stone-700">
+        <div className="border-t border-line px-4 py-3">
           {node.description && (
-            <p className="mb-3 text-sm text-stone-600 dark:text-stone-400">
-              {node.description}
-            </p>
+            <p className="mb-3 text-sm text-muted">{node.description}</p>
           )}
           <ol className="space-y-1">
             {steps.map((step) => (
@@ -85,17 +81,17 @@ export function PlanNodeCard({ data, selected }: NodeProps<PlanFlowNode>) {
                 <button
                   type="button"
                   aria-pressed={selectedStep === step.id}
-                  className={`nodrag -mx-2 block w-[calc(100%+1rem)] rounded-md px-2 py-1 text-left ${
+                  className={`nodrag -mx-2 block w-[calc(100%+1rem)] rounded-md py-1 pr-2 text-left ${
                     selectedStep === step.id
-                      ? "bg-blue-100 dark:bg-blue-950"
-                      : "hover:bg-stone-100 dark:hover:bg-stone-800"
+                      ? "border-l-4 border-accent bg-selected pl-1"
+                      : "pl-2 hover:bg-hover"
                   }`}
                   onClick={(event) => {
                     event.stopPropagation();
                     onSelectStep(step.id);
                   }}
                 >
-                  <span className="flex items-center justify-between gap-2 font-mono text-xs text-stone-600 dark:text-stone-400">
+                  <span className="flex items-center justify-between gap-2 font-mono text-xs text-muted">
                     {step.id}
                     <CommentCount count={stepComments[step.id] ?? 0} />
                   </span>
@@ -109,7 +105,7 @@ export function PlanNodeCard({ data, selected }: NodeProps<PlanFlowNode>) {
       <Handle
         type="source"
         position={Position.Bottom}
-        className="size-3! border-2! border-white! bg-stone-500! dark:border-stone-900!"
+        className="size-3! border-2! border-surface! bg-edge!"
       />
     </div>
   );

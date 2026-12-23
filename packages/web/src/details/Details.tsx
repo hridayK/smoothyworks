@@ -35,7 +35,7 @@ export function Details(props: DetailsProps) {
   return (
     <aside
       aria-label="Details"
-      className="w-80 shrink-0 space-y-5 overflow-y-auto border-l border-stone-200 p-4 dark:border-stone-800"
+      className="w-80 shrink-0 space-y-5 overflow-y-auto border-l border-line p-4"
       key={selected ? `${selected.kind}:${selected.id}` : "plan"}
     >
       <Content {...props} />
@@ -110,7 +110,7 @@ function Content({ plan, selected, onSelect, onEdit }: DetailsProps) {
         >
           Delete node
         </Button>
-        <hr className="border-stone-200 dark:border-stone-800" />
+        <hr className="border-line" />
         <AddStep plan={plan} nodeId={node.id} onEdit={onEdit} />
       </>
     );
@@ -184,7 +184,7 @@ function Content({ plan, selected, onSelect, onEdit }: DetailsProps) {
           <h4 className="font-medium">Use {decision.choice}</h4>
           <p>{decision.reason}</p>
           {decision.rejected.map(({ option, why }) => (
-            <p key={option} className="text-stone-600 dark:text-stone-400">
+            <p key={option} className="text-muted">
               <span className="font-medium">{option} rejected:</span> {why}
             </p>
           ))}
