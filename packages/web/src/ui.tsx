@@ -15,7 +15,7 @@ export function Button({
   return (
     <button
       type="button"
-      className={`rounded-md border border-control bg-surface px-3 py-1.5 text-sm font-medium hover:bg-hover disabled:cursor-default disabled:opacity-40 ${className}`}
+      className={`rounded-md border border-control bg-surface px-3 py-1.5 text-sm font-medium hover:bg-hover aria-pressed:border-accent aria-pressed:bg-selected disabled:cursor-default disabled:opacity-40 ${className}`}
       {...props}
     />
   );

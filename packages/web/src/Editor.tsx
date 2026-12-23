@@ -1,5 +1,5 @@
-import type { PlanView } from "@planner/schema";
-import { useQueryClient } from "@tanstack/react-query";
+import type { GlossaryTerm, PlanView } from "@planner/schema";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useReactFlow } from "@xyflow/react";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { ApiError, api, messageOf } from "./api.ts";
@@ -16,6 +16,8 @@ import {
   moveNode,
 } from "./edit/edits.ts";
 import { useHistory } from "./edit/history.ts";
+import { GlossaryProvider } from "./glossary/Explained.tsx";
+import { GlossaryPanel } from "./glossary/GlossaryPanel.tsx";
 import { Outline } from "./outline/Outline.tsx";
 import { download } from "./planFiles.ts";
 import { planText } from "./planText.ts";
@@ -28,6 +30,8 @@ type EditorProps = {
   /** Shows the plan again as the server has it now. */
   onReload: () => Promise<void>;
 };
+
+const NO_TERMS: GlossaryTerm[] = [];
 
 const SAVE_LABEL: Record<SaveStatus, string> = {
   saved: "Saved",
@@ -64,6 +68,12 @@ export function Editor({ view, onReload }: EditorProps) {
   const saving = useSyncExternalStore(saver.subscribe, () => saver.status);
   const [problem, setProblem] = useState<string | null>(null);
   const [asText, setAsText] = useState(false);
+  const [showGlossary, setShowGlossary] = useState(false);
+  const projectId = view.project.id;
+  const { data: terms = NO_TERMS } = useQuery({
+    queryKey: ["glossary", projectId],
+    queryFn: () => api.glossary(projectId),
+  });
   const [selected, setSelected] = useState<Target | null>(null);
   const [focus, setFocus] = useState<Target | null>(null);
   const flow = useReactFlow();
@@ -125,7 +135,10 @@ export function Editor({ view, onReload }: EditorProps) {
       setProblem(messageOf(error));
       return false;
     } finally {
-      await refresh();
+      await Promise.all([
+        refresh(),
+        queries.invalidateQueries({ queryKey: ["glossary", projectId] }),
+      ]);
     }
   }
 
@@ -210,6 +223,13 @@ export function Editor({ view, onReload }: EditorProps) {
         <Button onClick={() => setAsText(!asText)}>
           {asText ? "Show graph" : "Show text"}
         </Button>
+        <Button
+          aria-pressed={showGlossary}
+          disabled={asText}
+          onClick={() => setShowGlossary(!showGlossary)}
+        >
+          Glossary
+        </Button>
         {view.changed && view.revisions.length > 0 && (
           <Button onClick={discard}>Discard edits</Button>
         )}
@@ -238,39 +258,54 @@ export function Editor({ view, onReload }: EditorProps) {
           </pre>
         </main>
       ) : (
-        <div className="flex min-h-0 flex-1">
-          <Outline plan={plan} selected={selected} onSelect={goTo} />
-          <main className="min-w-0 flex-1">
-            <PlanCanvas
-              plan={plan}
-              threads={threads}
-              selected={selected}
-              onSelect={setSelected}
-              focus={focus}
-              onMove={(id, to) => edit((now) => moveNode(now, id, to))}
-              canConnect={(from, to) => canConnect(plan, from, to)}
-              onConnect={(from, to) => {
-                const id = `link-${crypto.randomUUID()}`;
-                edit((now) => addLink(now, id, from, to));
-                setSelected({ kind: "link", id });
-              }}
-            />
-          </main>
-          <Details
-            plan={plan}
-            selected={selected}
-            onSelect={setSelected}
-            onEdit={edit}
-            threads={threads}
-            comments={{
-              start: (target, text) =>
-                attempt(() => api.comment(planId, target, text)),
-              reply: (id, text) => attempt(() => api.reply(id, text)),
-              resolve: (id, resolved) =>
-                attempt(() => api.resolve(id, resolved)),
-            }}
-          />
-        </div>
+        <GlossaryProvider terms={terms}>
+          <div className="flex min-h-0 flex-1">
+            <Outline plan={plan} selected={selected} onSelect={goTo} />
+            <main className="min-w-0 flex-1">
+              <PlanCanvas
+                plan={plan}
+                threads={threads}
+                selected={selected}
+                onSelect={setSelected}
+                focus={focus}
+                onMove={(id, to) => edit((now) => moveNode(now, id, to))}
+                canConnect={(from, to) => canConnect(plan, from, to)}
+                onConnect={(from, to) => {
+                  const id = `link-${crypto.randomUUID()}`;
+                  edit((now) => addLink(now, id, from, to));
+                  setSelected({ kind: "link", id });
+                }}
+              />
+            </main>
+            {showGlossary ? (
+              <GlossaryPanel
+                terms={terms}
+                actions={{
+                  add: (entry) => attempt(() => api.addTerm(projectId, entry)),
+                  update: ({ id, version }, entry) =>
+                    attempt(() => api.updateTerm(id, version, entry)),
+                  remove: ({ id, version }) =>
+                    attempt(() => api.deleteTerm(id, version)),
+                }}
+              />
+            ) : (
+              <Details
+                plan={plan}
+                selected={selected}
+                onSelect={setSelected}
+                onEdit={edit}
+                threads={threads}
+                comments={{
+                  start: (target, text) =>
+                    attempt(() => api.comment(planId, target, text)),
+                  reply: (id, text) => attempt(() => api.reply(id, text)),
+                  resolve: (id, resolved) =>
+                    attempt(() => api.resolve(id, resolved)),
+                }}
+              />
+            )}
+          </div>
+        </GlossaryProvider>
       )}
     </div>
   );

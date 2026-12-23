@@ -16,6 +16,7 @@ import {
   updateNode,
   updateStep,
 } from "../edit/edits.ts";
+import { Explained } from "../glossary/Explained.tsx";
 import type { Target } from "../target.ts";
 import { Button, Choice, Field } from "../ui.tsx";
 import { AddStep } from "./AddStep.tsx";
@@ -154,7 +155,9 @@ function Content({ plan, selected, onSelect, onEdit }: DetailsProps) {
         </h2>
         <p className="font-mono text-sm break-all">{step.id}</p>
         {step.retired ? (
-          <p className="text-sm">{step.text}</p>
+          <p className="text-sm">
+            <Explained text={step.text} />
+          </p>
         ) : (
           <>
             <Field
@@ -175,17 +178,26 @@ function Content({ plan, selected, onSelect, onEdit }: DetailsProps) {
   return (
     <>
       <h2 className="font-semibold">About this plan</h2>
-      <p className="text-sm">{plan.summary}</p>
+      <p className="text-sm">
+        <Explained text={plan.summary} />
+      </p>
       {plan.decisions.length > 0 && (
         <h3 className="font-semibold">Decisions</h3>
       )}
       {plan.decisions.map((decision) => (
         <section key={decision.id} className="space-y-2 text-sm">
-          <h4 className="font-medium">Use {decision.choice}</h4>
-          <p>{decision.reason}</p>
+          <h4 className="font-medium">
+            Use <Explained text={decision.choice} />
+          </h4>
+          <p>
+            <Explained text={decision.reason} />
+          </p>
           {decision.rejected.map(({ option, why }) => (
             <p key={option} className="text-muted">
-              <span className="font-medium">{option} rejected:</span> {why}
+              <span className="font-medium">
+                <Explained text={option} /> rejected:
+              </span>{" "}
+              <Explained text={why} />
             </p>
           ))}
         </section>

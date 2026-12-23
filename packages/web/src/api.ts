@@ -1,5 +1,8 @@
 import type {
   ApiProblem,
+  AuditEvent,
+  GlossaryTerm,
+  NewTerm,
   Plan,
   PlanFile,
   PlanView,
@@ -71,4 +74,14 @@ export const api = {
     send("POST", `/threads/${threadId}/comments`, { text }),
   resolve: (threadId: string, resolved: boolean) =>
     send("PATCH", `/threads/${threadId}`, { resolved }),
+  glossary: (projectId: string) =>
+    send<GlossaryTerm[]>("GET", `/projects/${projectId}/glossary`),
+  addTerm: (projectId: string, entry: NewTerm) =>
+    send("POST", `/projects/${projectId}/glossary`, entry),
+  updateTerm: (id: string, version: number, entry: NewTerm) =>
+    send("PUT", `/glossary/${id}`, { version, entry }),
+  deleteTerm: (id: string, version: number) =>
+    send("DELETE", `/glossary/${id}`, { version }),
+  termHistory: (id: string) =>
+    send<AuditEvent[]>("GET", `/glossary/${id}/history`),
 };
