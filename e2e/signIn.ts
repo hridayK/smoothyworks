@@ -4,10 +4,15 @@ import { type FullConfig, request } from "@playwright/test";
 import { dataFolder, storageState } from "./places.ts";
 
 /** Asks the test server for something, as the command line does. */
-async function askLocally(baseURL: string, path: string, body?: object) {
+async function askLocally(
+  baseURL: string,
+  path: string,
+  body?: object,
+  method = "POST",
+) {
   const file = await readFile(join(dataFolder, "running.json"), "utf8");
   const response = await fetch(`${baseURL}/api/local${path}`, {
-    method: "POST",
+    method,
     headers: {
       "x-planner-secret": JSON.parse(file).secret,
       "content-type": "application/json",
@@ -20,6 +25,13 @@ async function askLocally(baseURL: string, path: string, body?: object) {
 export async function newToken(baseURL: string): Promise<string> {
   return (await askLocally(baseURL, "/sign-in-link")).token;
 }
+
+/** Tells the server where a repository is, as "planner init" does. */
+export const connectFolder = (
+  baseURL: string,
+  projectId: string,
+  folder: string,
+) => askLocally(baseURL, `/projects/${projectId}/folder`, { folder }, "PUT");
 
 /** Calls an MCP tool as a new agent called "Claude Code". */
 export async function callTool(baseURL: string, name: string, input: object) {

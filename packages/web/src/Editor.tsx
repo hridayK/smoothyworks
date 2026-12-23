@@ -33,6 +33,7 @@ import { download } from "./planFiles.ts";
 import { planText } from "./planText.ts";
 import type { Target } from "./target.ts";
 import { ThemePicker } from "./theme/ThemePicker.tsx";
+import { approvalWarning } from "./trace/warning.ts";
 import { Alert, Button, Link } from "./ui.tsx";
 
 type EditorProps = {
@@ -92,6 +93,12 @@ export function Editor({ view, onReload }: EditorProps) {
     queryKey: ["glossary", projectId, "suggestions"],
     queryFn: () => api.suggestions(projectId),
   });
+  // Read again when the window gets focus, so it follows edits of the code.
+  const { data: trace } = useQuery({
+    queryKey: ["trace", planId],
+    queryFn: () => api.trace(planId),
+  });
+  const [approving, setApproving] = useState(false);
   const [selected, setSelected] = useState<Target | null>(null);
   const [focus, setFocus] = useState<Target | null>(null);
   const flow = useReactFlow();
@@ -157,6 +164,8 @@ export function Editor({ view, onReload }: EditorProps) {
         refresh(),
         queries.invalidateQueries({ queryKey: ["glossary", projectId] }),
       ]);
+      // Not waited for, because it reads the whole repository.
+      queries.invalidateQueries({ queryKey: ["trace", planId] });
     }
   }
 
@@ -179,13 +188,21 @@ export function Editor({ view, onReload }: EditorProps) {
   /** Approves what is on screen, which is only possible without new edits. */
   async function approve(revision: RevisionSummary) {
     const open = threads.filter((thread) => !thread.resolved).length;
-    const count = open === 1 ? "1 comment is" : `${open} comments are`;
-    const question = `${count} still open. Approve revision ${revision.number} anyway?`;
-    if (open > 0 && !window.confirm(question)) return;
-    await attempt(async () => {
+    setApproving(true);
+    let notSaved: string | null = null;
+    const done = await attempt(async () => {
+      const place = await api.repository(planId);
+      const question = approvalWarning(revision.number, open, place);
+      if (question && !window.confirm(question)) return;
       await saveFirst();
-      await api.approve(revision.id);
+      notSaved = (await api.approve(revision.id)).problem;
     });
+    setApproving(false);
+    if (done && notSaved) {
+      setProblem(
+        `The plan is approved, but could not be saved in the repository. ${notSaved}`,
+      );
+    }
   }
 
   async function discard() {
@@ -277,8 +294,16 @@ export function Editor({ view, onReload }: EditorProps) {
         )}
         {(view.changed || !newest) && <Button onClick={submit}>Submit</Button>}
         {!view.changed && newest?.approvals.length === 0 && (
-          <Button onClick={() => approve(newest)} disabled={saving !== "saved"}>
+          <Button
+            onClick={() => approve(newest)}
+            disabled={saving !== "saved" || approving}
+          >
             Approve
+          </Button>
+        )}
+        {trace?.folder && trace.revision && !trace.saved && (
+          <Button onClick={() => attempt(() => api.saveToRepository(planId))}>
+            Save to repository
           </Button>
         )}
         <ThemePicker />
@@ -319,6 +344,7 @@ export function Editor({ view, onReload }: EditorProps) {
                 threads={threads}
                 selected={selected}
                 onSelect={setSelected}
+                traces={trace?.steps}
                 focus={focus}
                 onMove={(id, to) => edit((now) => moveNode(now, id, to))}
                 canConnect={(from, to) => canConnect(plan, from, to)}
@@ -350,6 +376,10 @@ export function Editor({ view, onReload }: EditorProps) {
                 onSelect={setSelected}
                 onEdit={edit}
                 threads={threads}
+                trace={trace}
+                onAccept={(step, seen) =>
+                  attempt(() => api.acceptStep(planId, step, seen))
+                }
                 comments={{
                   start: (target, text) =>
                     attempt(() => api.comment(planId, target, text)),

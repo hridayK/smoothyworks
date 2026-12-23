@@ -2,6 +2,7 @@ import {
   NODE_TYPES,
   type NodeType,
   type Plan,
+  type PlanTrace,
   type Thread,
 } from "@planner/schema";
 import { NODE_KINDS } from "../canvas/nodeKinds.tsx";
@@ -18,6 +19,7 @@ import {
 } from "../edit/edits.ts";
 import { Explained } from "../glossary/Explained.tsx";
 import type { Target } from "../target.ts";
+import { CodeTrace, RepositoryInfo } from "../trace/CodeTrace.tsx";
 import { Button, Choice, Field } from "../ui.tsx";
 import { AddStep } from "./AddStep.tsx";
 
@@ -28,6 +30,8 @@ type DetailsProps = {
   onEdit: (change: (plan: Plan) => Plan) => void;
   threads: Thread[];
   comments: CommentActions;
+  trace: PlanTrace | undefined;
+  onAccept: (stepId: string, fingerprints: string[]) => void;
 };
 
 /** The right-hand panel, for whatever is selected on the canvas. */
@@ -51,7 +55,14 @@ export function Details(props: DetailsProps) {
   );
 }
 
-function Content({ plan, selected, onSelect, onEdit }: DetailsProps) {
+function Content({
+  plan,
+  selected,
+  onSelect,
+  onEdit,
+  trace,
+  onAccept,
+}: DetailsProps) {
   const titleOf = (id: string) =>
     plan.nodes.find((node) => node.id === id)?.title ?? id;
 
@@ -148,6 +159,7 @@ function Content({ plan, selected, onSelect, onEdit }: DetailsProps) {
     selected?.kind === "step" &&
     plan.steps.find((item) => item.id === selected.id);
   if (step) {
+    const built = trace?.steps[step.id];
     return (
       <>
         <h2 className="font-semibold">
@@ -170,6 +182,13 @@ function Content({ plan, selected, onSelect, onEdit }: DetailsProps) {
               Retire step
             </Button>
           </>
+        )}
+        {built && trace?.folder && (
+          <CodeTrace
+            folder={trace.folder}
+            trace={built}
+            onAccept={() => onAccept(step.id, built.fingerprints)}
+          />
         )}
       </>
     );
@@ -202,6 +221,7 @@ function Content({ plan, selected, onSelect, onEdit }: DetailsProps) {
           ))}
         </section>
       ))}
+      {trace && <RepositoryInfo trace={trace} />}
     </>
   );
 }

@@ -23,6 +23,8 @@ test("approve.SIGN.1: a revision is approved after a warning, and new edits need
     return answer ? dialog.accept() : dialog.dismiss();
   });
   await button(page, "Approve").click();
+  await expect.poll(() => questions.length).toBe(1);
+  await expect(button(page, "Approve")).toBeEnabled();
   await expect(page.getByText("Revision 1, not approved")).toBeVisible();
   answer = true;
   await button(page, "Approve").click();

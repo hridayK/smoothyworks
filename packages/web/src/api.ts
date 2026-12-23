@@ -1,13 +1,16 @@
 import type {
   ApiProblem,
+  ApprovalAnswer,
   AuditEvent,
   GlossaryTerm,
   NewTerm,
   Person,
   Plan,
   PlanFile,
+  PlanTrace,
   PlanView,
   ProjectSummary,
+  RepositoryView,
   RevisionView,
   Target,
   TermSuggestion,
@@ -78,7 +81,13 @@ export const api = {
     send("POST", `/plans/${id}/revisions`, { version }),
   revision: (id: string) => send<RevisionView>("GET", `/revisions/${id}`),
   approve: (revisionId: string) =>
-    send("POST", `/revisions/${revisionId}/approvals`),
+    send<ApprovalAnswer>("POST", `/revisions/${revisionId}/approvals`),
+  repository: (planId: string) =>
+    send<RepositoryView>("GET", `/plans/${planId}/repository`),
+  saveToRepository: (planId: string) => send("POST", `/plans/${planId}/export`),
+  trace: (planId: string) => send<PlanTrace>("GET", `/plans/${planId}/trace`),
+  acceptStep: (planId: string, step: string, fingerprints: string[]) =>
+    send("POST", `/plans/${planId}/accept`, { step, fingerprints }),
   comment: (planId: string, target: Target, text: string) =>
     send("POST", `/plans/${planId}/threads`, { target, text }),
   reply: (threadId: string, text: string) =>

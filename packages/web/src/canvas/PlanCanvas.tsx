@@ -1,4 +1,4 @@
-import type { ItemChange, Plan, Thread } from "@planner/schema";
+import type { ItemChange, Plan, StepTrace, Thread } from "@planner/schema";
 import {
   Background,
   Controls,
@@ -41,6 +41,8 @@ export type PlanCanvasProps = {
   canConnect: (from: string, to: string) => boolean;
   /** Marks what changed. The plan can then be looked at, but not edited. */
   changes?: ItemChange[];
+  /** What the code has for each step, when that is known. */
+  traces?: Record<string, StepTrace> | undefined;
 };
 
 const NO_CHANGES: ItemChange[] = [];
@@ -67,6 +69,7 @@ export function PlanCanvas({
   onConnect,
   canConnect,
   changes = NO_CHANGES,
+  traces,
 }: PlanCanvasProps) {
   const editable = changes === NO_CHANGES;
   const flow = useReactFlow();
@@ -139,6 +142,11 @@ export function PlanCanvas({
                 return change ? [[id, change]] : [];
               }),
             ),
+            stepStates:
+              traces &&
+              Object.fromEntries(
+                steps.map(({ id }) => [id, traces[id]?.state]),
+              ),
             expanded: expanded.has(node.id),
             onToggle,
             selectedStep,
@@ -160,6 +168,7 @@ export function PlanCanvas({
       selectedStep,
       onSelectStep,
       changeOf,
+      traces,
     ],
   );
 

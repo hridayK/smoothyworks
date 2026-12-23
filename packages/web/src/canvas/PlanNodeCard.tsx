@@ -1,7 +1,8 @@
-import type { Change, PlanNode, PlanStep } from "@planner/schema";
+import type { Change, PlanNode, PlanStep, StepState } from "@planner/schema";
 import { Handle, type Node, type NodeProps, Position } from "@xyflow/react";
 import { CommentCount } from "../comments/CommentCount.tsx";
 import { Explained } from "../glossary/Explained.tsx";
+import { StateLabel } from "../trace/StateLabel.tsx";
 import { CHANGES, ChangeLabel } from "./changes.tsx";
 import { NODE_KINDS, NodeIcon } from "./nodeKinds.tsx";
 
@@ -19,6 +20,8 @@ export type PlanFlowNode = Node<
     /** When comparing: what happened to the node, and to each of its steps. */
     change?: Change | undefined;
     stepChanges?: Record<string, Change>;
+    /** How far each step is in the code, when that is known. */
+    stepStates?: Record<string, StepState | undefined> | undefined;
   },
   "plan"
 >;
@@ -27,9 +30,19 @@ export function stepCount(count: number): string {
   return count === 1 ? "1 step" : `${count} steps`;
 }
 
+/** How many steps are proven, or how many there are when that is not known. */
+function progress(count: number, states: (StepState | undefined)[]): string {
+  if (count === 0 || !states.some(Boolean)) return stepCount(count);
+  const done = states.filter((one) => one === "tested" || one === "accepted");
+  const again = states.filter((one) => one === "needs-review").length;
+  return `${done.length} of ${count} proven${again ? ` · ${again} to review` : ""}`;
+}
+
 export function PlanNodeCard({ data, selected }: NodeProps<PlanFlowNode>) {
   const { node, steps, expanded, onToggle, selectedStep, onSelectStep } = data;
   const { stepComments, nodeComments, change, stepChanges = {} } = data;
+  const { stepStates = {} } = data;
+  const states = Object.values(stepStates);
   const border = change
     ? `border-2 ${CHANGES[change].border}`
     : "border border-control";
@@ -55,7 +68,7 @@ export function PlanNodeCard({ data, selected }: NodeProps<PlanFlowNode>) {
             {node.title}
           </div>
           <div className="text-sm text-muted">
-            {NODE_KINDS[node.type].label} · {stepCount(steps.length)}
+            {NODE_KINDS[node.type].label} · {progress(steps.length, states)}
           </div>
         </div>
         <ChangeLabel change={change} />
@@ -111,6 +124,7 @@ export function PlanNodeCard({ data, selected }: NodeProps<PlanFlowNode>) {
                 <span className="flex items-center justify-between gap-2 font-mono text-xs text-muted">
                   {step.id}
                   <ChangeLabel change={stepChanges[step.id]} />
+                  <StateLabel state={stepStates[step.id]} />
                   <CommentCount count={stepComments[step.id] ?? 0} />
                 </span>
                 <span
