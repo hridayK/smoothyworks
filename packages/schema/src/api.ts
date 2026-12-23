@@ -37,6 +37,8 @@ export const requests = {
   }),
   /** The ID comes from a repository that was connected on another computer. */
   newProject: z.strictObject({ name: words, id: z.uuid().optional() }),
+  folder: z.strictObject({ folder: words }),
+  accept: z.strictObject({ step: words, fingerprints: z.array(z.string()) }),
   signIn: z.strictObject({ token: z.string() }),
   newTerm: termSchema,
   editTerm: z.strictObject({ version, entry: termSchema }),
@@ -100,6 +102,21 @@ export type RevisionView = {
   number: number;
   contentHash: string;
   plan: Plan;
+};
+
+/** Where approved plans are saved, and who could read them there. */
+export type RepositoryView = {
+  folder: string | null;
+  /** "local" means that it has no address that others can reach. */
+  visibility: "local" | "private" | "public" | "unknown";
+};
+
+/** An approval, and what happened when it was saved in the repository. */
+export type ApprovalAnswer = {
+  id: string;
+  files: string[];
+  /** Why it was not saved. The approval counts anyway. */
+  problem: string | null;
 };
 
 /** Whether code may be edited now, and why. */

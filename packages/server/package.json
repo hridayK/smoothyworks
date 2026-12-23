@@ -7,6 +7,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./backup": "./src/backup.ts",
+    "./check": "./src/trace/check.ts",
+    "./git": "./src/trace/git.ts",
     "./start": "./src/start.ts"
   },
   "scripts": {
@@ -20,6 +22,11 @@
     "@planner/schema": "workspace:*",
     "drizzle-orm": "0.45.4",
     "hono": "5.0.5",
+    "tree-sitter-javascript": "0.25.0",
+    "tree-sitter-python": "0.25.0",
+    "tree-sitter-typescript": "0.23.2",
+    "web-tree-sitter": "0.27.3",
+    "yaml": "2.9.1",
     "zod": "4.6.7"
   },
   "devDependencies": {

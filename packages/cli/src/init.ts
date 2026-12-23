@@ -153,6 +153,9 @@ export async function init(place: string, wanted?: string): Promise<string[]> {
     wanted,
   );
 
+  // Approved plans are saved there from now on.
+  if (running) await ask("PUT", `/projects/${id}/folder`, { folder: root });
+
   const next: [string, string | null | undefined, string | null][] = [
     [
       PROJECT_FILE,
@@ -186,6 +189,12 @@ export async function init(place: string, wanted?: string): Promise<string[]> {
     said.push(
       "",
       `Add ${settings} to .gitignore. It holds paths that are only right on this computer.`,
+    );
+  }
+  if (!running) {
+    said.push(
+      "",
+      `Run this again while ${PRODUCT_NAME} is running, so approved plans can be saved here.`,
     );
   }
   if (!process.env[TOKEN]) {

@@ -14,3 +14,4 @@ export {
 } from "./planFile.ts";
 export { PRODUCT_NAME, signInPath } from "./product.ts";
 export * from "./proposal.ts";
+export * from "./trace.ts";

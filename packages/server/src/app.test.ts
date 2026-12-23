@@ -1,6 +1,8 @@
-import { mkdtemp, rm } from "node:fs/promises";
+import { execFile } from "node:child_process";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { promisify } from "node:util";
 import {
   type AuditEvent,
   type PlanView,
@@ -18,6 +20,7 @@ import { type Database, openDatabase } from "./database.ts";
 import { suggestTerm } from "./glossary.ts";
 import { approveRevision } from "./plans.ts";
 import { localPerson } from "./projects.ts";
+import { connectFolder, tracePlan } from "./repository.ts";
 import { hashSecret } from "./secrets.ts";
 import { createSession } from "./signIn.ts";
 import { openSigner, type Signer } from "./signing.ts";
@@ -446,12 +449,28 @@ test("approve.SIGN.1: an approval counts only while its signature fits", async (
   expect(await approvals()).toEqual([]);
 });
 
+const STEP = "notifications.ACCESS.1";
+
+/** Approves a revision and connects a repository with code for one step. */
+async function withRepository(at: { project: string; plan: string }) {
+  const root = await mkdtemp(join(folder, "repository-"));
+  await promisify(execFile)("git", ["init", "-q", root]);
+  await writeFile(
+    join(root, "planner.json"),
+    JSON.stringify({ project: at.project }),
+  );
+  await writeFile(join(root, "a.ts"), `// ${STEP}\nexport const a = 1;\n`);
+  await connectFolder(db, me, at.project, root);
+  return root;
+}
+
 type SetUp = Awaited<ReturnType<typeof setUp>> & {
   draft: PlanView["draft"];
   revision: string;
   thread: string;
   term: string;
   suggestion: string;
+  fingerprints: string[];
   link: string;
   token: string;
 };
@@ -567,6 +586,21 @@ const writes: Record<
     path: ({ term }) => `/api/glossary/${term}`,
     body: () => ({ version: 1 }),
   },
+  "POST /api/plans/:id/export": {
+    action: "plan.export",
+    path: ({ plan }) => `/api/plans/${plan}/export`,
+  },
+  "POST /api/plans/:id/accept": {
+    action: "step.accept",
+    path: ({ plan }) => `/api/plans/${plan}/accept`,
+    body: ({ fingerprints }) => ({ step: STEP, fingerprints }),
+  },
+  "PUT /api/local/projects/:id/folder": {
+    action: "project.connect",
+    path: ({ project }) => `/api/local/projects/${project}/folder`,
+    body: () => ({ folder: "/somewhere" }),
+    headers: local,
+  },
   "POST /api/suggestions/:id/accept": {
     action: "glossary.add",
     path: ({ suggestion }) => `/api/suggestions/${suggestion}/accept`,
@@ -609,6 +643,11 @@ describe("server.STORE.3: every write route records one event", () => {
       `/api/projects/${at.project}/glossary`,
       queue,
     );
+    if (/export|accept$/.test(route) && route.includes("/plans/")) {
+      await approveRevision(db, me, signer, revision);
+      await withRepository(at);
+    }
+    const trace = await tracePlan(db, at.plan);
     const token = (await newToken()).id;
     const suggested = await suggestTerm(
       db,
@@ -624,6 +663,7 @@ describe("server.STORE.3: every write route records one event", () => {
       term: added.body.id,
       link: await newLink(),
       suggestion: suggested.id,
+      fingerprints: trace.steps[STEP]?.fingerprints ?? [],
       token,
     };
 

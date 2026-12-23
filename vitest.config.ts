@@ -6,6 +6,8 @@ export default defineConfig({
     // browser tests run too. These limits only stop a test that hangs.
     testTimeout: 60_000,
     hookTimeout: 60_000,
+    reporters: ["default", "junit"],
+    outputFile: { junit: "reports/vitest.xml" },
     include: ["{packages,apps}/*/src/**/*.test.{ts,tsx}", "tests/**/*.test.ts"],
   },
 });

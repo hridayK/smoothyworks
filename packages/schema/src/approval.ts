@@ -41,6 +41,15 @@ export async function verifyApproval(
   ) {
     return false;
   }
+  return verifySignature(approvalMessage(approval), signature, publicKey);
+}
+
+/** Checks a signature with a public key, on any computer. */
+export async function verifySignature(
+  message: string,
+  signature: string,
+  publicKey: string,
+): Promise<boolean> {
   try {
     const key = await crypto.subtle.importKey(
       "spki",
@@ -53,7 +62,7 @@ export async function verifyApproval(
       "Ed25519",
       key,
       fromBase64(signature),
-      new TextEncoder().encode(approvalMessage(approval)),
+      new TextEncoder().encode(message),
     );
   } catch {
     return false; // The key or signature is not even well formed.

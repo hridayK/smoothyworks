@@ -30,6 +30,15 @@ export const projects = pgTable("projects", {
   createdAt: createdAt(),
 });
 
+// trace.EXPORT.1
+/** Where the repository of a project is. True on this computer only. */
+export const repositories = pgTable("repositories", {
+  projectId: uuid()
+    .primaryKey()
+    .references(() => projects.id),
+  folder: text().notNull(),
+});
+
 export const people = pgTable("people", {
   id: id(),
   name: text().notNull(),

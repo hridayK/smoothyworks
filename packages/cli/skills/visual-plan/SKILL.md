@@ -91,5 +91,9 @@ Build what the plan says. For every step:
 export async function sendWithRetry(message: Message) {
 ```
 
+Before you say it is done, run the tests and call `get_plan`. Every step should
+be at least `tagged`, and `tested` when the project saves a test report. Name
+any step that is not, and why. Only the person can accept a step.
+
 If something turns out different from the plan, stop and propose a new revision.
 It blocks edits until it is approved.

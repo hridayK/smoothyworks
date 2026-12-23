@@ -11,6 +11,7 @@ import { createAgentToken } from "./agentTokens.ts";
 import type { Actor } from "./audit.ts";
 import {
   type Backup,
+  LEFT_OUT,
   parseBackup,
   readBackup,
   restoreFolder,
@@ -73,7 +74,7 @@ test("backup.DATA.1: a restore gives identical records, and approvals still veri
     sql`SELECT tablename FROM pg_tables WHERE schemaname = 'public'`,
   );
   const names = (all as unknown as { rows: { tablename: string }[] }).rows;
-  expect([...Object.keys(saved.tables), "sessions"].sort()).toEqual(
+  expect([...Object.keys(saved.tables), ...LEFT_OUT].sort()).toEqual(
     names.map(({ tablename }) => tablename).sort(),
   );
   expect(JSON.stringify(saved)).not.toContain("PRIVATE KEY");

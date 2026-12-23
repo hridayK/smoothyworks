@@ -13,7 +13,11 @@ import { type Actor, change } from "./audit.ts";
 import type { Database } from "./database.ts";
 import { signingKeys } from "./tables.ts";
 
-export type Signer = { keyId: string; sign: (message: string) => string };
+export type Signer = {
+  keyId: string;
+  publicKey: string;
+  sign: (message: string) => string;
+};
 
 export const KEY_FILE = "signing-key.pem";
 const run = promisify(execFile);
@@ -83,6 +87,7 @@ export async function openSigner(
     .toString("base64");
   return {
     keyId: await registerKey(db, personId, publicKey),
+    publicKey,
     sign: (message) =>
       sign(null, Buffer.from(message), privateKey).toString("base64"),
   };

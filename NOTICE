@@ -2,3 +2,10 @@ planner (working name)
 Copyright 2026 Hriday
 
 Licensed under the Apache License, Version 2.0. See LICENSE.
+
+This product includes software from the Acai CLI,
+https://github.com/acai-sh/cli
+Copyright 2026 Canvis Software LLC
+Licensed under the Apache License, Version 2.0.
+The reference scanner in packages/server/src/trace/scan.ts was ported from its
+src/core/push.ts and changed. The file says how.

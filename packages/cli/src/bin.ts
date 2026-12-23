@@ -7,6 +7,7 @@ import { PRODUCT_NAME } from "@planner/schema/product";
 import { AlreadyRunning, DEFAULT_PORT, dataFolder } from "@planner/server";
 import { Command, InvalidArgumentError } from "commander";
 import type { BackupOptions } from "./backup.ts";
+import type { CheckCommand } from "./check.ts";
 import { ask, signInLink } from "./local.ts";
 
 const webFolder = fileURLToPath(new URL("../../web/dist", import.meta.url));
@@ -140,6 +141,19 @@ program
   .action(async (file: string) => {
     const { restore } = await import("./backup.ts");
     for (const line of await restore(file)) console.log(line);
+  });
+
+// trace.CHECK.1
+program
+  .command("check [folder]")
+  .description("Compare the code with the approved plans. Needs no server.")
+  .option("--report <file...>", "JUnit reports of the tests that ran")
+  .option("--trust <commit>", "trust only the keys in this commit")
+  .option("--summary <file>", "also add the result to this Markdown file")
+  .option("--code-at <url>", "where the summary links to for code")
+  .action(async (folder = ".", options: CheckCommand) => {
+    const { check } = await import("./check.ts");
+    if (!(await check(folder, options))) process.exitCode = 1;
   });
 
 // agent.HOOK.1
