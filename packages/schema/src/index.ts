@@ -12,4 +12,5 @@ export {
   type Target,
   type Thread,
 } from "./planFile.ts";
-export { PRODUCT_NAME } from "./product.ts";
+export { PRODUCT_NAME, signInPath } from "./product.ts";
+export * from "./proposal.ts";

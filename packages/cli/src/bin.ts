@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 import { existsSync } from "node:fs";
+import { text } from "node:stream/consumers";
 import { fileURLToPath } from "node:url";
-import { type AgentToken, PRODUCT_NAME } from "@planner/schema";
+import type { AgentToken } from "@planner/schema";
+import { PRODUCT_NAME } from "@planner/schema/product";
 import { AlreadyRunning, DEFAULT_PORT, dataFolder } from "@planner/server";
 import { Command, InvalidArgumentError } from "commander";
 import { ask, signInLink } from "./local.ts";
@@ -110,6 +112,28 @@ token
   .action(async (id: string) => {
     await ask("POST", `/tokens/${encodeURIComponent(id)}/revoke`);
     console.log("Revoked.");
+  });
+
+// agent.INIT.1
+program
+  .command("init [folder]")
+  .description("Connect a Git repository to a project and to Claude Code.")
+  .option("--project <name>", "use this project instead of making one")
+  .action(async (folder = ".", options: { project?: string }) => {
+    const { init } = await import("./init.ts");
+    for (const line of await init(folder, options.project)) console.log(line);
+  });
+
+// agent.HOOK.1
+program
+  .command("hook")
+  .description("Checks that Claude Code runs on its own.")
+  .command("pre-edit")
+  .description("Decide on an edit, given as JSON on standard input.")
+  .action(async () => {
+    const { preEdit } = await import("./hook.ts");
+    const answer = await preEdit(await text(process.stdin));
+    if (answer) console.log(JSON.stringify(answer));
   });
 
 try {

@@ -1,9 +1,13 @@
 import {
+  applyProposal,
   approvalMessage,
   contentHash,
   type Plan,
   type PlanFile,
   type PlanView,
+  type Proposal,
+  parsePlan,
+  proposalErrors,
   type RevisionSummary,
   type RevisionView,
   verifyApproval,
@@ -45,14 +49,16 @@ async function newestRevision(db: Database, planId: string) {
 }
 
 /** Locks the draft, so nothing can change it until the transaction ends. */
-async function lockDraft(tx: Database, planId: string, version: number) {
+async function lockDraft(tx: Database, planId: string, version?: number) {
   const [draft] = await tx
     .select()
     .from(drafts)
     .where(eq(drafts.planId, planId))
     .for("update");
   if (!draft) throw notFound("plan");
-  if (draft.version !== version) throw conflict(OUTDATED);
+  if (version !== undefined && draft.version !== version) {
+    throw conflict(OUTDATED);
+  }
   return draft;
 }
 
@@ -147,6 +153,12 @@ async function listRevisions(
         approvedAt: approvedAt.toISOString(),
       })),
   }));
+}
+
+/** The newest revision, and whether it counts as approved. */
+export async function latest(db: Database, planId: string) {
+  const [revision] = await listRevisions(db, planId);
+  return { revision, approved: (revision?.approvals.length ?? 0) > 0 };
 }
 
 export async function getPlan(db: Database, id: string): Promise<PlanView> {
@@ -319,6 +331,23 @@ export function discardDraft(
   });
 }
 
+async function insertRevision(
+  tx: Database,
+  actor: Actor,
+  values: {
+    planId: string;
+    number: number;
+    content: Plan;
+    contentHash: string;
+  },
+) {
+  const id = crypto.randomUUID();
+  await tx
+    .insert(revisions)
+    .values({ ...values, id, authorKind: actor.kind, authorId: actor.id });
+  return { id, number: values.number };
+}
+
 /** Turns the draft into a revision, which never changes again. */
 export function submitDraft(
   db: Database,
@@ -334,17 +363,11 @@ export function submitDraft(
     if (newest?.contentHash === hash) {
       throw conflict(`Nothing has changed since revision ${newest.number}.`);
     }
-    const revision = {
-      id: crypto.randomUUID(),
-      number: (newest?.number ?? 0) + 1,
-    };
-    await tx.insert(revisions).values({
-      ...revision,
+    const revision = await insertRevision(tx, actor, {
       planId,
+      number: (newest?.number ?? 0) + 1,
       content: draft.content,
       contentHash: hash,
-      authorKind: actor.kind,
-      authorId: actor.id,
     });
     return {
       result: revision,
@@ -357,6 +380,97 @@ export function submitDraft(
       },
     };
   });
+}
+
+const invalid = (errors: { path: string; message: string }[]) =>
+  new Problem(400, {
+    code: "invalid",
+    message: "The plan was not saved. Fix every problem and send it again.",
+    errors,
+  });
+
+// mcp.TOOLS.1
+/**
+ * Submits a full plan from an agent. It must be based on the newest revision,
+ * and is refused while a person has edits that were not submitted.
+ */
+export function proposeRevision(
+  db: Database,
+  actor: Actor,
+  planId: string,
+  basedOn: number,
+  proposal: Proposal,
+) {
+  return change(db, actor, async (tx) => {
+    const { projectId } = await findPlan(tx, planId);
+    const draft = await lockDraft(tx, planId);
+    const newest = await newestRevision(tx, planId);
+    const number = newest?.number ?? 0;
+    if (number !== basedOn) {
+      throw conflict(
+        `Nothing was saved. The newest revision is ${number}, not ${basedOn}. Read it with get_plan, bring your changes into it and set basedOn to ${number}.`,
+      );
+    }
+    const { nodes, links, steps, decisions, summary } = draft.content;
+    const untouched = newest
+      ? newest.contentHash === (await contentHash(draft.content))
+      : draft.version === 1 &&
+        summary === "" &&
+        [nodes, links, steps, decisions].every((list) => list.length === 0);
+    if (!untouched) {
+      throw conflict(
+        "Nothing was saved. A person has edits in this plan that were not submitted. Ask them to submit or discard those edits, and wait for their answer.",
+      );
+    }
+    const errors = proposalErrors(draft.content, proposal);
+    const { plan, retired } = applyProposal(draft.content, proposal);
+    const parsed = parsePlan(plan);
+    if (!parsed.ok) errors.push(...parsed.errors);
+    if (errors.length > 0) throw invalid(errors);
+    const hash = await contentHash(plan);
+    if (newest?.contentHash === hash) {
+      throw conflict(`Nothing has changed since revision ${number}.`);
+    }
+    await writeDraft(tx, planId, draft.version, plan);
+    const revision = await insertRevision(tx, actor, {
+      planId,
+      number: number + 1,
+      content: plan,
+      contentHash: hash,
+    });
+    return {
+      result: { revision: revision.number, retired },
+      event: {
+        action: "revision.propose",
+        subjectId: revision.id,
+        projectId,
+        planId,
+        detail: { number: revision.number, contentHash: hash },
+      },
+    };
+  });
+}
+
+/** The newest revision of a plan, or its draft when none was submitted. */
+export async function readPlan(db: Database, planId: string) {
+  const { projectId, feature } = await findPlan(db, planId);
+  const newest = await newestRevision(db, planId);
+  const [draft] = await db
+    .select()
+    .from(drafts)
+    .where(eq(drafts.planId, planId));
+  if (!draft) throw notFound("plan");
+  const { approved } = await latest(db, planId);
+  return {
+    projectId,
+    feature,
+    revision: newest?.number ?? 0,
+    approved,
+    unsubmittedEdits:
+      newest !== undefined &&
+      newest.contentHash !== (await contentHash(draft.content)),
+    plan: newest?.content ?? draft.content,
+  };
 }
 
 export async function getRevision(

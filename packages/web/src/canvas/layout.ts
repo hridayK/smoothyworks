@@ -85,6 +85,18 @@ export function autoLayout(plan: Pick<Plan, "nodes" | "links">): Positions {
 export function positionsOf(plan: Plan): Positions {
   const missing = plan.nodes.some((node) => !plan.layout[node.id]);
   const automatic = missing ? autoLayout(plan) : {};
+  const saved = plan.nodes.flatMap(({ id }) => plan.layout[id] ?? []);
+  if (missing && saved.length > 0) {
+    // New nodes go below the ones a person placed, so none are covered.
+    const added = plan.nodes.filter(({ id }) => !plan.layout[id]);
+    const top = Math.min(...added.map(({ id }) => automatic[id]?.y ?? 0));
+    const bottom = Math.max(...saved.map(({ y }) => y));
+    const shift = bottom + NODE_HEIGHT + NORMAL_GAP - top;
+    for (const { id } of added) {
+      const at = automatic[id];
+      if (at) automatic[id] = { x: at.x, y: at.y + shift };
+    }
+  }
   return Object.fromEntries(
     plan.nodes.map(({ id }) => [
       id,

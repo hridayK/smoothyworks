@@ -30,6 +30,13 @@ export const requests = {
   newThread: z.strictObject({ target: targetSchema, text: words }),
   newComment: z.strictObject({ text: words }),
   resolve: z.strictObject({ resolved: z.boolean() }),
+  mayEdit: z.strictObject({
+    projectId: z.uuid(),
+    branch: words,
+    commit: words,
+  }),
+  /** The ID comes from a repository that was connected on another computer. */
+  newProject: z.strictObject({ name: words, id: z.uuid().optional() }),
   signIn: z.strictObject({ token: z.string() }),
   newTerm: termSchema,
   editTerm: z.strictObject({ version, entry: termSchema }),
@@ -43,9 +50,6 @@ export type AgentToken = {
   createdAt: string;
   revokedAt: string | null;
 };
-
-/** Where a browser goes to sign in. The token stays out of server logs. */
-export const signInPath = (token: string) => `/sign-in#${token}`;
 
 export type PlanSummary = {
   id: string;
@@ -97,6 +101,9 @@ export type RevisionView = {
   contentHash: string;
   plan: Plan;
 };
+
+/** Whether code may be edited now, and why. */
+export type EditAnswer = { allowed: boolean; reason: string };
 
 /** The body of every failed request. */
 export type ApiProblem = {

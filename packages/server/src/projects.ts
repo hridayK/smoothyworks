@@ -2,7 +2,7 @@ import type { Person, ProjectSummary } from "@planner/schema";
 import { asc, eq, sql } from "drizzle-orm";
 import { type Actor, change } from "./audit.ts";
 import type { Database } from "./database.ts";
-import { notFound } from "./problem.ts";
+import { conflict, notFound } from "./problem.ts";
 import { drafts, people, plans, projects, revisions } from "./tables.ts";
 
 /** The person using this computer. Created the first time. */
@@ -82,10 +82,20 @@ export async function listProjects(db: Database): Promise<ProjectSummary[]> {
   }));
 }
 
-export function createProject(db: Database, actor: Actor, name: string) {
+export function createProject(
+  db: Database,
+  actor: Actor,
+  name: string,
+  id: string = crypto.randomUUID(),
+) {
   return change(db, actor, async (tx) => {
-    const project = { id: crypto.randomUUID(), name };
-    await tx.insert(projects).values(project);
+    const project = { id, name };
+    const [made] = await tx
+      .insert(projects)
+      .values(project)
+      .onConflictDoNothing()
+      .returning();
+    if (!made) throw conflict("This project already exists.");
     return {
       result: project,
       event: {

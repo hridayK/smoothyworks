@@ -3,14 +3,45 @@ import { join } from "node:path";
 import { type FullConfig, request } from "@playwright/test";
 import { dataFolder, storageState } from "./places.ts";
 
-/** Asks the test server for a link, as the command line does. */
-export async function newToken(baseURL: string): Promise<string> {
+/** Asks the test server for something, as the command line does. */
+async function askLocally(baseURL: string, path: string, body?: object) {
   const file = await readFile(join(dataFolder, "running.json"), "utf8");
-  const response = await fetch(`${baseURL}/api/local/sign-in-link`, {
+  const response = await fetch(`${baseURL}/api/local${path}`, {
     method: "POST",
-    headers: { "x-planner-secret": JSON.parse(file).secret },
+    headers: {
+      "x-planner-secret": JSON.parse(file).secret,
+      "content-type": "application/json",
+    },
+    ...(body && { body: JSON.stringify(body) }),
   });
-  return JSON.parse(await response.text()).token;
+  return JSON.parse(await response.text());
+}
+
+export async function newToken(baseURL: string): Promise<string> {
+  return (await askLocally(baseURL, "/sign-in-link")).token;
+}
+
+/** Calls an MCP tool as a new agent called "Claude Code". */
+export async function callTool(baseURL: string, name: string, input: object) {
+  const { token } = await askLocally(baseURL, "/tokens", {
+    name: "Claude Code",
+  });
+  const response = await fetch(`${baseURL}/mcp`, {
+    method: "POST",
+    headers: {
+      authorization: `Bearer ${token}`,
+      accept: "application/json, text/event-stream",
+      "content-type": "application/json",
+    },
+    body: JSON.stringify({
+      jsonrpc: "2.0",
+      id: 1,
+      method: "tools/call",
+      params: { name, arguments: input },
+    }),
+  });
+  const text = await response.text();
+  if (!response.ok || text.includes('"isError":true')) throw new Error(text);
 }
 
 /** Signs in once, so every test starts signed in. */

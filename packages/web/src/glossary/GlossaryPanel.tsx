@@ -1,4 +1,9 @@
-import { type GlossaryTerm, type NewTerm, nameKey } from "@planner/schema";
+import {
+  type GlossaryTerm,
+  type NewTerm,
+  nameKey,
+  type TermSuggestion,
+} from "@planner/schema";
 import { useQuery } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import { api } from "../api.ts";
@@ -9,13 +14,23 @@ export type GlossaryActions = {
   add: (entry: NewTerm) => Promise<boolean>;
   update: (term: GlossaryTerm, entry: NewTerm) => Promise<boolean>;
   remove: (term: GlossaryTerm) => Promise<boolean>;
+  accept: (term: TermSuggestion) => Promise<boolean>;
+  dismiss: (term: TermSuggestion) => Promise<boolean>;
 };
 
-type GlossaryPanelProps = { terms: GlossaryTerm[]; actions: GlossaryActions };
+type GlossaryPanelProps = {
+  terms: GlossaryTerm[];
+  suggestions: TermSuggestion[];
+  actions: GlossaryActions;
+};
 
 // glossary.VIEW.1
 /** Every term of the project, in place of the details of the selection. */
-export function GlossaryPanel({ terms, actions }: GlossaryPanelProps) {
+export function GlossaryPanel({
+  terms,
+  suggestions,
+  actions,
+}: GlossaryPanelProps) {
   const [query, setQuery] = useState("");
   const [editing, setEditing] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
@@ -40,6 +55,9 @@ export function GlossaryPanel({ terms, actions }: GlossaryPanelProps) {
           onSave={actions.add}
           onDone={() => setAdding(false)}
         />
+      )}
+      {suggestions.length > 0 && (
+        <Suggestions suggestions={suggestions} actions={actions} />
       )}
       {terms.length === 0 ? (
         <p className="text-sm text-muted">
@@ -93,6 +111,48 @@ export function GlossaryPanel({ terms, actions }: GlossaryPanelProps) {
         ))}
       </ul>
     </aside>
+  );
+}
+
+// glossary.AGENT.1
+/** Terms from agents. They explain nothing until a person accepts them. */
+function Suggestions({
+  suggestions,
+  actions,
+}: Pick<GlossaryPanelProps, "suggestions" | "actions">) {
+  return (
+    <section
+      aria-label="Suggested terms"
+      className="space-y-3 rounded-lg border border-line p-3 text-sm"
+    >
+      <h3 className="font-semibold">Suggested</h3>
+      <ul className="space-y-4">
+        {suggestions.map((term) => (
+          <li key={term.id} className="space-y-1">
+            <h4 className="font-medium">{term.term}</h4>
+            {term.otherNames.length > 0 && (
+              <p className="text-muted">Also: {term.otherNames.join(", ")}</p>
+            )}
+            <p className="whitespace-pre-wrap">{term.meaning}</p>
+            <p className="text-xs text-muted">From {term.suggestedBy}</p>
+            <div className="flex gap-2 pt-1">
+              <Button
+                aria-label={`Accept ${term.term}`}
+                onClick={() => actions.accept(term)}
+              >
+                Accept
+              </Button>
+              <Button
+                aria-label={`Dismiss ${term.term}`}
+                onClick={() => actions.dismiss(term)}
+              >
+                Dismiss
+              </Button>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

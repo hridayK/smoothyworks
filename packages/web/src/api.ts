@@ -10,6 +10,7 @@ import type {
   ProjectSummary,
   RevisionView,
   Target,
+  TermSuggestion,
 } from "@planner/schema";
 
 export class ApiError extends Error {
@@ -92,6 +93,10 @@ export const api = {
     send("PUT", `/glossary/${id}`, { version, entry }),
   deleteTerm: (id: string, version: number) =>
     send("DELETE", `/glossary/${id}`, { version }),
+  suggestions: (projectId: string) =>
+    send<TermSuggestion[]>("GET", `/projects/${projectId}/suggestions`),
+  acceptTerm: (id: string) => send("POST", `/suggestions/${id}/accept`),
+  dismissTerm: (id: string) => send("DELETE", `/suggestions/${id}`),
   termHistory: (id: string) =>
     send<AuditEvent[]>("GET", `/glossary/${id}/history`),
 };

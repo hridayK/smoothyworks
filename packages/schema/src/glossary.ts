@@ -28,4 +28,6 @@ export const termSchema = z
   });
 
 export type NewTerm = z.infer<typeof termSchema>;
+/** A term from an agent, which counts only once a person accepts it. */
+export type TermSuggestion = NewTerm & { id: string; suggestedBy: string };
 export type GlossaryTerm = NewTerm & { id: string; version: number };

@@ -15,6 +15,7 @@ import example from "../../../examples/notifications.json" with {
 import { createApp } from "./app.ts";
 import type { Actor } from "./audit.ts";
 import { type Database, openDatabase } from "./database.ts";
+import { suggestTerm } from "./glossary.ts";
 import { approveRevision } from "./plans.ts";
 import { localPerson } from "./projects.ts";
 import { hashSecret } from "./secrets.ts";
@@ -450,6 +451,7 @@ type SetUp = Awaited<ReturnType<typeof setUp>> & {
   revision: string;
   thread: string;
   term: string;
+  suggestion: string;
   link: string;
   token: string;
 };
@@ -533,6 +535,12 @@ const writes: Record<
     path: () => "/api/local/sign-in-link",
     headers: local,
   },
+  "POST /api/local/projects": {
+    action: "project.create",
+    path: () => "/api/local/projects",
+    body: () => ({ name: "Cloned", id: crypto.randomUUID() }),
+    headers: local,
+  },
   "POST /api/local/tokens": {
     action: "token.create",
     path: () => "/api/local/tokens",
@@ -558,6 +566,14 @@ const writes: Record<
     action: "glossary.delete",
     path: ({ term }) => `/api/glossary/${term}`,
     body: () => ({ version: 1 }),
+  },
+  "POST /api/suggestions/:id/accept": {
+    action: "glossary.add",
+    path: ({ suggestion }) => `/api/suggestions/${suggestion}/accept`,
+  },
+  "DELETE /api/suggestions/:id": {
+    action: "glossary.dismiss",
+    path: ({ suggestion }) => `/api/suggestions/${suggestion}`,
   },
 };
 
@@ -593,6 +609,13 @@ describe("server.STORE.3: every write route records one event", () => {
       `/api/projects/${at.project}/glossary`,
       queue,
     );
+    const token = (await newToken()).id;
+    const suggested = await suggestTerm(
+      db,
+      { kind: "agent", id: token },
+      at.project,
+      { term: "Topic", meaning: "A stream.", otherNames: [] },
+    );
     const all = {
       ...at,
       draft,
@@ -600,7 +623,8 @@ describe("server.STORE.3: every write route records one event", () => {
       thread: started.body.id,
       term: added.body.id,
       link: await newLink(),
-      token: (await newToken()).id,
+      suggestion: suggested.id,
+      token,
     };
 
     const before = await db.select().from(auditEvents);

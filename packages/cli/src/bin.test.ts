@@ -1,5 +1,5 @@
 import { type ChildProcess, execFile, spawn } from "node:child_process";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -46,6 +46,23 @@ test("auth.PERSON.1: start prints a link, and a second start prints a new one", 
   expect(stdout).toContain("already running at http://127.0.0.1:");
   expect(linkIn(stdout)).toBeDefined();
   expect(linkIn(stdout)).not.toBe(first);
+});
+
+test("agent.INIT.1, agent.HOOK.1: a new repository starts without edits allowed", async () => {
+  const repository = join(folder, "shop");
+  await promisify(execFile)("git", ["init", "-q", repository]);
+  const { stdout } = await run("init", repository);
+  expect(stdout).toContain("Added    planner.json");
+  const settings = JSON.parse(
+    await readFile(join(repository, ".claude", "settings.local.json"), "utf8"),
+  );
+  const { command, args } = settings.hooks.PreToolUse[0].hooks[0];
+  const hook = promisify(execFile)(command, args, { env });
+  const path = join(repository, "a.ts");
+  hook.child.stdin?.end(JSON.stringify({ tool_input: { file_path: path } }));
+  const answer = JSON.parse((await hook).stdout).hookSpecificOutput;
+  expect(answer.permissionDecision).toBe("deny");
+  expect(answer.permissionDecisionReason).toContain("no approved plan");
 });
 
 test("auth.AGENT.1: a token is created, listed and revoked", async () => {
