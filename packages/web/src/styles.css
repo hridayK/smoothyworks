@@ -11,6 +11,7 @@
 
   body {
     background: var(--page);
+    color: var(--ink);
   }
 
   button {

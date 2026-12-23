@@ -5,7 +5,7 @@ import {
   type Thread,
 } from "@planner/schema";
 import { NODE_KINDS } from "../canvas/nodeKinds.tsx";
-import { Comments } from "../comments/Comments.tsx";
+import { type CommentActions, Comments } from "../comments/Comments.tsx";
 import {
   addLink,
   canConnect,
@@ -26,7 +26,7 @@ type DetailsProps = {
   onSelect: (target: Target | null) => void;
   onEdit: (change: (plan: Plan) => Plan) => void;
   threads: Thread[];
-  onComment: (change: (threads: Thread[]) => Thread[]) => void;
+  comments: CommentActions;
 };
 
 /** The right-hand panel, for whatever is selected on the canvas. */
@@ -43,7 +43,7 @@ export function Details(props: DetailsProps) {
         <Comments
           target={selected}
           threads={props.threads}
-          onChange={props.onComment}
+          actions={props.comments}
         />
       )}
     </aside>

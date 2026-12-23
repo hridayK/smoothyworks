@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { nodes, open } from "./helpers.ts";
+import { nodes, open, shown } from "./helpers.ts";
 
 const theme = (page: Page) => page.locator("html").getAttribute("data-theme");
 const card = (page: Page) => nodes(page).first().locator("> div");
@@ -26,7 +26,8 @@ test("canvas.THEME.1: a chosen theme changes the canvas and survives a reload", 
     ).toHaveCSS("fill", "rgb(255, 255, 255)");
   };
   await check();
-  await open(page);
+  await page.reload();
+  await shown(page, 4);
   await expect(page.getByLabel("Theme")).toHaveValue("contrast");
   await check();
 });
