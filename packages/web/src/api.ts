@@ -1,0 +1,87 @@
+import type {
+  ApiProblem,
+  AuditEvent,
+  GlossaryTerm,
+  NewTerm,
+  Plan,
+  PlanFile,
+  PlanView,
+  ProjectSummary,
+  Target,
+} from "@planner/schema";
+
+export class ApiError extends Error {
+  readonly problem: ApiProblem;
+  constructor(problem: ApiProblem) {
+    super(problem.message);
+    this.problem = problem;
+  }
+}
+
+async function send<T>(
+  method: string,
+  path: string,
+  body?: unknown,
+): Promise<T> {
+  const response = await fetch(`/api${path}`, {
+    method,
+    ...(body !== undefined && {
+      body: JSON.stringify(body),
+      headers: { "Content-Type": "application/json" },
+    }),
+  });
+  const answer = await response.json().catch(() => null);
+  if (response.ok) return answer;
+  throw new ApiError(
+    answer ?? { code: "failed", message: "The server did not answer." },
+  );
+}
+
+/** Words for a person, whatever went wrong. */
+export function messageOf(error: unknown): string {
+  if (!(error instanceof ApiError)) {
+    return "The server cannot be reached. Check that it is still running.";
+  }
+  const [first] = error.problem.errors ?? [];
+  return first?.path ? `${first.path}: ${first.message}` : error.message;
+}
+
+type Created = { id: string };
+
+// server.API.1
+export const api = {
+  projects: () => send<ProjectSummary[]>("GET", "/projects"),
+  createProject: (name: string) => send<Created>("POST", "/projects", { name }),
+  renameProject: (id: string, name: string) =>
+    send("PATCH", `/projects/${id}`, { name }),
+  createPlan: (projectId: string, plan: { feature: string; title: string }) =>
+    send<Created>("POST", `/projects/${projectId}/plans`, plan),
+  importPlan: (projectId: string, file: PlanFile, replaceVersion?: number) =>
+    send<Created>("POST", `/projects/${projectId}/import`, {
+      file,
+      ...(replaceVersion && { replaceVersion }),
+    }),
+  plan: (id: string) => send<PlanView>("GET", `/plans/${id}`),
+  saveDraft: (id: string, version: number, plan: Plan) =>
+    send<{ version: number }>("PUT", `/plans/${id}/draft`, { version, plan }),
+  discard: (id: string, version: number) =>
+    send("POST", `/plans/${id}/discard`, { version }),
+  submit: (id: string, version: number) =>
+    send("POST", `/plans/${id}/revisions`, { version }),
+  comment: (planId: string, target: Target, text: string) =>
+    send("POST", `/plans/${planId}/threads`, { target, text }),
+  reply: (threadId: string, text: string) =>
+    send("POST", `/threads/${threadId}/comments`, { text }),
+  resolve: (threadId: string, resolved: boolean) =>
+    send("PATCH", `/threads/${threadId}`, { resolved }),
+  glossary: (projectId: string) =>
+    send<GlossaryTerm[]>("GET", `/projects/${projectId}/glossary`),
+  addTerm: (projectId: string, entry: NewTerm) =>
+    send("POST", `/projects/${projectId}/glossary`, entry),
+  updateTerm: (id: string, version: number, entry: NewTerm) =>
+    send("PUT", `/glossary/${id}`, { version, entry }),
+  deleteTerm: (id: string, version: number) =>
+    send("DELETE", `/glossary/${id}`, { version }),
+  termHistory: (id: string) =>
+    send<AuditEvent[]>("GET", `/glossary/${id}/history`),
+};

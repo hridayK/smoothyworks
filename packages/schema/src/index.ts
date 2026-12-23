@@ -1,3 +1,13 @@
+export * from "./api.ts";
+export * from "./glossary.ts";
+export * from "./hash.ts";
 export * from "./plan.ts";
-export * from "./planFile.ts";
+export {
+  type Comment,
+  type ParsedPlanFile,
+  type PlanFile,
+  parsePlanFile,
+  type Target,
+  type Thread,
+} from "./planFile.ts";
 export { PRODUCT_NAME } from "./product.ts";

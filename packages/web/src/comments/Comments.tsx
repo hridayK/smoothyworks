@@ -1,25 +1,22 @@
-import type { Comment, Target, Thread } from "@planner/schema";
+import type { Target, Thread } from "@planner/schema";
 import { type FormEvent, useState } from "react";
 import { isTarget } from "../target.ts";
 import { Button, inputClass } from "../ui.tsx";
-import { reply, setResolved, startThread } from "./threads.ts";
+
+/** Each resolves to false when it did not work, so no text is lost. */
+export type CommentActions = {
+  start: (target: Target, text: string) => Promise<boolean>;
+  reply: (threadId: string, text: string) => Promise<boolean>;
+  resolve: (threadId: string, resolved: boolean) => Promise<boolean>;
+};
 
 type CommentsProps = {
   target: Target;
   threads: Thread[];
-  onChange: (change: (threads: Thread[]) => Thread[]) => void;
+  actions: CommentActions;
 };
 
-function newComment(text: string): Comment {
-  return {
-    id: crypto.randomUUID(),
-    author: "you",
-    createdAt: new Date().toISOString(),
-    text,
-  };
-}
-
-export function Comments({ target, threads, onChange }: CommentsProps) {
+export function Comments({ target, threads, actions }: CommentsProps) {
   const here = threads.filter((thread) =>
     isTarget(thread.target, target.kind, target.id),
   );
@@ -37,7 +34,7 @@ export function Comments({ target, threads, onChange }: CommentsProps) {
           {thread.comments.map((comment) => (
             <div key={comment.id}>
               <div className="text-xs text-muted">
-                {comment.author === "you" ? "You" : comment.author},{" "}
+                {comment.author},{" "}
                 {new Date(comment.createdAt).toLocaleString([], {
                   dateStyle: "medium",
                   timeStyle: "short",
@@ -49,11 +46,7 @@ export function Comments({ target, threads, onChange }: CommentsProps) {
           {thread.resolved ? (
             <div className="flex items-center justify-between">
               <span className="text-muted">Resolved</span>
-              <Button
-                onClick={() =>
-                  onChange((t) => setResolved(t, thread.id, false))
-                }
-              >
+              <Button onClick={() => actions.resolve(thread.id, false)}>
                 Reopen
               </Button>
             </div>
@@ -62,13 +55,9 @@ export function Comments({ target, threads, onChange }: CommentsProps) {
               <Write
                 label="Reply"
                 action="Reply"
-                onSend={(text) =>
-                  onChange((t) => reply(t, thread.id, newComment(text)))
-                }
+                onSend={(text) => actions.reply(thread.id, text)}
               />
-              <Button
-                onClick={() => onChange((t) => setResolved(t, thread.id, true))}
-              >
+              <Button onClick={() => actions.resolve(thread.id, true)}>
                 Resolve
               </Button>
             </>
@@ -78,11 +67,7 @@ export function Comments({ target, threads, onChange }: CommentsProps) {
       <Write
         label="New comment"
         action="Comment"
-        onSend={(text) =>
-          onChange((t) =>
-            startThread(t, crypto.randomUUID(), target, newComment(text)),
-          )
-        }
+        onSend={(text) => actions.start(target, text)}
       />
     </section>
   );
@@ -91,16 +76,15 @@ export function Comments({ target, threads, onChange }: CommentsProps) {
 type WriteProps = {
   label: string;
   action: string;
-  onSend: (text: string) => void;
+  onSend: (text: string) => Promise<boolean>;
 };
 
 function Write({ label, action, onSend }: WriteProps) {
   const [text, setText] = useState("");
-  function submit(event: FormEvent) {
+  async function submit(event: FormEvent) {
     event.preventDefault();
     if (!text.trim()) return;
-    onSend(text.trim());
-    setText("");
+    if (await onSend(text.trim())) setText("");
   }
   return (
     <form onSubmit={submit} className="space-y-2">

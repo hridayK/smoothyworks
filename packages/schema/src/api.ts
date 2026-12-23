@@ -1,0 +1,89 @@
+import { z } from "zod";
+import { termSchema } from "./glossary.ts";
+import { FEATURE_PATTERN, type Plan, planSchema } from "./plan.ts";
+import { planFileSchema, type Thread, targetSchema } from "./planFile.ts";
+
+// server.API.1
+// What the canvas sends to the server, and what it gets back.
+
+const words = z.string().trim().min(1, "This cannot be empty.");
+const version = z.int().positive();
+
+export const requests = {
+  name: z.strictObject({ name: words }),
+  newPlan: z.strictObject({
+    feature: z
+      .string()
+      .regex(
+        FEATURE_PATTERN,
+        "Start with a lowercase letter, then use lowercase letters, numbers and hyphens.",
+      ),
+    title: words,
+  }),
+  /** Replacing a plan needs the version of the draft that will be lost. */
+  importPlan: z.strictObject({
+    file: planFileSchema,
+    replaceVersion: version.optional(),
+  }),
+  saveDraft: z.strictObject({ version, plan: planSchema }),
+  atVersion: z.strictObject({ version }),
+  newThread: z.strictObject({ target: targetSchema, text: words }),
+  newComment: z.strictObject({ text: words }),
+  resolve: z.strictObject({ resolved: z.boolean() }),
+  newTerm: termSchema,
+  editTerm: z.strictObject({ version, entry: termSchema }),
+};
+
+export type Person = { id: string; name: string };
+
+export type PlanSummary = {
+  id: string;
+  feature: string;
+  title: string;
+  /** The number of the newest revision, or null when none was submitted. */
+  revision: number | null;
+};
+
+export type ProjectSummary = {
+  id: string;
+  name: string;
+  plans: PlanSummary[];
+};
+
+export type RevisionSummary = {
+  id: string;
+  number: number;
+  contentHash: string;
+  createdAt: string;
+  approvals: { approver: string; approvedAt: string }[];
+};
+
+export type PlanView = {
+  id: string;
+  project: { id: string; name: string };
+  draft: { version: number; plan: Plan };
+  /** True when the draft says something the newest revision does not. */
+  changed: boolean;
+  /** Newest first. */
+  revisions: RevisionSummary[];
+  threads: Thread[];
+};
+
+export type AuditEvent = {
+  id: string;
+  actor: { kind: "person" | "agent"; id: string };
+  action: string;
+  planId: string | null;
+  subjectId: string;
+  detail: Record<string, unknown>;
+  createdAt: string;
+};
+
+/** The body of every failed request. */
+export type ApiProblem = {
+  code: "invalid" | "not-found" | "conflict" | "exists" | "failed";
+  message: string;
+  errors?: { path: string; message: string }[];
+  /** With "exists": the plan that is already there. */
+  existing?: { planId: string; title: string; version: number };
+};

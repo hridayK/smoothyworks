@@ -1,6 +1,7 @@
 import type { PlanNode, PlanStep } from "@planner/schema";
 import { Handle, type Node, type NodeProps, Position } from "@xyflow/react";
 import { CommentCount } from "../comments/CommentCount.tsx";
+import { Explained } from "../glossary/Explained.tsx";
 import { NODE_KINDS, NodeIcon } from "./nodeKinds.tsx";
 
 export type PlanFlowNode = Node<
@@ -73,30 +74,39 @@ export function PlanNodeCard({ data, selected }: NodeProps<PlanFlowNode>) {
       {expanded && (
         <div className="border-t border-line px-4 py-3">
           {node.description && (
-            <p className="mb-3 text-sm text-muted">{node.description}</p>
+            <p className="mb-3 text-sm text-muted">
+              <Explained text={node.description} />
+            </p>
           )}
           <ol className="space-y-1">
             {steps.map((step) => (
-              <li key={step.id} data-step={step.id}>
+              <li
+                key={step.id}
+                data-step={step.id}
+                className={`relative -mx-2 rounded-md py-1 pr-2 ${
+                  selectedStep === step.id
+                    ? "border-l-4 border-accent bg-selected pl-1"
+                    : "pl-2 hover:bg-hover"
+                }`}
+              >
+                {/* Covers the row, but glossary terms in the text sit above it. */}
                 <button
                   type="button"
                   aria-pressed={selectedStep === step.id}
-                  className={`nodrag -mx-2 block w-[calc(100%+1rem)] rounded-md py-1 pr-2 text-left ${
-                    selectedStep === step.id
-                      ? "border-l-4 border-accent bg-selected pl-1"
-                      : "pl-2 hover:bg-hover"
-                  }`}
+                  aria-label={`${step.id} ${step.text}`}
+                  className="nodrag absolute inset-0 rounded-md"
                   onClick={(event) => {
                     event.stopPropagation();
                     onSelectStep(step.id);
                   }}
-                >
-                  <span className="flex items-center justify-between gap-2 font-mono text-xs text-muted">
-                    {step.id}
-                    <CommentCount count={stepComments[step.id] ?? 0} />
-                  </span>
-                  <span className="block text-sm">{step.text}</span>
-                </button>
+                />
+                <span className="flex items-center justify-between gap-2 font-mono text-xs text-muted">
+                  {step.id}
+                  <CommentCount count={stepComments[step.id] ?? 0} />
+                </span>
+                <span className="block text-sm">
+                  <Explained text={step.text} />
+                </span>
               </li>
             ))}
           </ol>

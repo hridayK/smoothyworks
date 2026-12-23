@@ -17,8 +17,7 @@ export default defineConfig({
     ...(executablePath && { launchOptions: { executablePath } }),
   },
   webServer: {
-    command:
-      "pnpm --filter @planner/web build && pnpm --filter @planner/web preview --port 4318 --strictPort",
+    command: "pnpm build && node e2e/server.ts",
     url,
   },
 });

@@ -1,13 +1,36 @@
 import { expect, type Page } from "@playwright/test";
-import { type Plan, PRODUCT_NAME } from "../packages/schema/src/index.ts";
+import example from "../examples/notifications.json" with { type: "json" };
+import type { Plan } from "../packages/schema/src/index.ts";
 
 export const nodes = (page: Page) => page.locator(".react-flow__node");
 
-/** Opens the app and waits until every node has been measured and shown. */
-export async function open(page: Page, count = 4) {
-  await page.goto("/");
+/** Makes an empty project, so tests that run together do not share data. */
+export async function newProject(page: Page, name = "Test project") {
+  const response = await page.request.post("/api/projects", { data: { name } });
+  return (await response.json()).id as string;
+}
+
+/** Opens a plan and waits until every node has been measured and shown. */
+export async function openPlan(page: Page, plan: Plan) {
+  const response = await page.request.post(
+    `/api/projects/${await newProject(page)}/import`,
+    { data: { file: { plan, comments: [] } } },
+  );
+  await page.goto(`/plans/${(await response.json()).id}`);
+  await shown(page, plan.nodes.length);
+}
+
+export async function shown(page: Page, count: number) {
   await expect(nodes(page)).toHaveCount(count);
   await expect(nodes(page).first()).toBeVisible();
+}
+
+/** Opens the example in a project of its own. */
+export const open = (page: Page) => openPlan(page, example as Plan);
+
+/** Waits until the server has every change. */
+export async function saved(page: Page) {
+  await expect(page.getByRole("status")).toHaveText("Saved");
 }
 
 /** Lists pairs of nodes that cover each other on screen. */
@@ -30,15 +53,4 @@ export async function overlaps(page: Page): Promise<string[]> {
         .map((b) => `${a.id} and ${b.id}`),
     );
   });
-}
-
-/** Makes the app open this plan, as if it had been saved in the browser. */
-export async function openPlan(page: Page, plan: Plan) {
-  await page.addInitScript(
-    ([key, saved]) => {
-      if (!localStorage.getItem(key)) localStorage.setItem(key, saved);
-    },
-    [`${PRODUCT_NAME}.plan`, JSON.stringify({ plan, comments: [] })] as const,
-  );
-  await open(page, plan.nodes.length);
 }

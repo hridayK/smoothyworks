@@ -8,7 +8,11 @@
     "node": ">=26"
   },
   "scripts": {
-    "dev": "pnpm --filter @planner/web dev",
+    "start": "pnpm build && node packages/cli/src/bin.ts start",
+    "build": "pnpm --filter @planner/web build",
+    "dev": "pnpm run \"/^dev:/\"",
+    "dev:server": "node --watch packages/cli/src/bin.ts start --api-only",
+    "dev:web": "pnpm --filter @planner/web dev",
     "check": "pnpm run \"/^check:/\"",
     "check:types": "tsc --noEmit && pnpm -r run typecheck",
     "check:lint": "biome check --error-on-warnings .",
