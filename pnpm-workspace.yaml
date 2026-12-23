@@ -19,3 +19,7 @@ savePrefix: ""
 # esbuild works without its install script.
 allowBuilds:
   esbuild: false
+  # Only their WebAssembly files are used, which need no build.
+  tree-sitter-javascript: false
+  tree-sitter-python: false
+  tree-sitter-typescript: false
