@@ -6,6 +6,18 @@
   "license": "Apache-2.0",
   "exports": "./src/index.ts",
   "scripts": {
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "migrations": "drizzle-kit generate"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "0.6.4",
+    "@hono/node-server": "2.1.13",
+    "@planner/schema": "workspace:*",
+    "drizzle-orm": "0.45.4",
+    "hono": "5.0.5",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "drizzle-kit": "0.31.11"
   }
 }

@@ -16,3 +16,6 @@ minimumReleaseAgeExclude:
   - "@biomejs/cli-win32-x64@2.6.12"
   - "@vitejs/plugin-react@6.4.0"
 savePrefix: ""
+# esbuild works without its install script.
+allowBuilds:
+  esbuild: false

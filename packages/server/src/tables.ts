@@ -1,0 +1,143 @@
+import type { Plan } from "@planner/schema";
+import {
+  bigserial,
+  boolean,
+  index,
+  integer,
+  json,
+  pgTable,
+  text,
+  timestamp,
+  unique,
+  uuid,
+} from "drizzle-orm/pg-core";
+
+// server.STORE.1
+// Every record has a UUID, so data from several machines can be combined later.
+// Names are only labels. Nothing refers to a project or person by name.
+
+const id = () => uuid().primaryKey().defaultRandom();
+const createdAt = () =>
+  timestamp({ withTimezone: true }).notNull().defaultNow();
+const actorKind = () => text({ enum: ["person", "agent"] }).notNull();
+
+export const projects = pgTable("projects", {
+  id: id(),
+  name: text().notNull(),
+  createdAt: createdAt(),
+});
+
+export const people = pgTable("people", {
+  id: id(),
+  name: text().notNull(),
+  createdAt: createdAt(),
+});
+
+export const plans = pgTable(
+  "plans",
+  {
+    id: id(),
+    projectId: uuid()
+      .notNull()
+      .references(() => projects.id),
+    feature: text().notNull(),
+    createdAt: createdAt(),
+  },
+  (table) => [unique().on(table.projectId, table.feature)],
+);
+
+/** The working copy of a plan. Its version goes up with every save. */
+export const drafts = pgTable("drafts", {
+  id: id(),
+  planId: uuid()
+    .notNull()
+    .unique()
+    .references(() => plans.id),
+  version: integer().notNull().default(1),
+  content: json().$type<Plan>().notNull(),
+  updatedAt: createdAt(),
+});
+
+/** A submitted plan. Rows are never changed or deleted. */
+export const revisions = pgTable(
+  "revisions",
+  {
+    id: id(),
+    planId: uuid()
+      .notNull()
+      .references(() => plans.id),
+    number: integer().notNull(),
+    content: json().$type<Plan>().notNull(),
+    contentHash: text().notNull(),
+    authorKind: actorKind(),
+    authorId: uuid().notNull(),
+    createdAt: createdAt(),
+  },
+  (table) => [unique().on(table.planId, table.number)],
+);
+
+export const threads = pgTable(
+  "threads",
+  {
+    id: id(),
+    planId: uuid()
+      .notNull()
+      .references(() => plans.id),
+    targetKind: text({ enum: ["node", "link", "step"] }).notNull(),
+    targetId: text().notNull(),
+    resolved: boolean().notNull().default(false),
+    position: bigserial({ mode: "number" }).notNull(),
+  },
+  (table) => [index().on(table.planId)],
+);
+
+export const comments = pgTable(
+  "comments",
+  {
+    id: id(),
+    threadId: uuid()
+      .notNull()
+      .references(() => threads.id, { onDelete: "cascade" }),
+    text: text().notNull(),
+    authorKind: actorKind(),
+    authorId: uuid().notNull(),
+    /** Set when the comment came from a file, whose author is not known here. */
+    importedAuthor: text(),
+    createdAt: createdAt(),
+    position: bigserial({ mode: "number" }).notNull(),
+  },
+  (table) => [index().on(table.threadId)],
+);
+
+export const approvals = pgTable(
+  "approvals",
+  {
+    id: id(),
+    revisionId: uuid()
+      .notNull()
+      .references(() => revisions.id),
+    approverId: uuid()
+      .notNull()
+      .references(() => people.id),
+    approvedAt: createdAt(),
+  },
+  (table) => [unique().on(table.revisionId, table.approverId)],
+);
+
+/** Who changed what, and when. Rows are never changed or deleted. */
+export const auditEvents = pgTable(
+  "audit_events",
+  {
+    id: id(),
+    position: bigserial({ mode: "number" }).notNull(),
+    projectId: uuid().references(() => projects.id),
+    planId: uuid().references(() => plans.id),
+    actorKind: actorKind(),
+    actorId: uuid().notNull(),
+    action: text().notNull(),
+    subjectId: uuid().notNull(),
+    detail: json().$type<Record<string, unknown>>().notNull(),
+    createdAt: createdAt(),
+  },
+  (table) => [index().on(table.projectId, table.position)],
+);
