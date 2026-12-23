@@ -1,10 +1,13 @@
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import {
   type AuditEvent,
   type PlanView,
   type ProjectSummary,
   parsePlanFile,
 } from "@planner/schema";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import example from "../../../examples/notifications.json" with {
   type: "json",
@@ -16,6 +19,7 @@ import { approveRevision } from "./plans.ts";
 import { localPerson } from "./projects.ts";
 import { hashSecret } from "./secrets.ts";
 import { createSession } from "./signIn.ts";
+import { openSigner, type Signer } from "./signing.ts";
 import { agentTokens, auditEvents, sessions } from "./tables.ts";
 
 const parsed = parsePlanFile(example);
@@ -27,16 +31,29 @@ let close: () => Promise<void>;
 let app: ReturnType<typeof createApp>;
 let me: Actor;
 let cookie: string;
+let folder: string;
+let signer: Signer;
 const HOST = "127.0.0.1:4317";
 const SECRET = "local secret";
 
 beforeAll(async () => {
   ({ db, close } = await openDatabase("memory"));
+  folder = await mkdtemp(join(tmpdir(), "planner-app-"));
   me = { kind: "person", id: (await localPerson(db)).id };
-  app = createApp({ db, personId: me.id, hosts: () => [HOST], secret: SECRET });
+  signer = await openSigner(db, me.id, folder);
+  app = createApp({
+    db,
+    personId: me.id,
+    hosts: () => [HOST],
+    secret: SECRET,
+    signer,
+  });
   cookie = `planner_session=${await createSession(db, me.id)}`;
 });
-afterAll(() => close());
+afterAll(async () => {
+  await close();
+  await rm(folder, { recursive: true, force: true });
+});
 
 type Headers = Record<string, string>;
 
@@ -363,9 +380,9 @@ test("auth.AGENT.2: an agent cannot approve, even with a person's cookie", async
   const refused = await send("POST", path, undefined, headers);
   expect(refused.status).toBe(403);
   expect(refused.body.code).toBe("forbidden");
-  expect(() => approveRevision(db, { kind: "agent", id }, revision)).toThrow(
-    "Only a person",
-  );
+  expect(() =>
+    approveRevision(db, { kind: "agent", id }, signer, revision),
+  ).toThrow("Only a person");
   expect((await view()).revisions[0]?.approvals).toEqual([]);
 
   // No route here changes anything for an agent, now or when one is added.
@@ -398,6 +415,26 @@ test("auth.LOCAL.1: a foreign Host or Origin is refused everywhere", async () =>
     expect((await get(headers)).status).toBe(403);
     expect((await get(headers, "/api/health")).status).toBe(403);
   }
+});
+
+test("approve.SIGN.1: an approval counts only while its signature fits", async () => {
+  const { project, plan, view } = await setUp();
+  const { version } = (await view()).draft;
+  const revision = (
+    await send("POST", `/api/plans/${plan}/revisions`, { version })
+  ).body.id;
+  await send("POST", `/api/revisions/${revision}/approvals`);
+  await send("PATCH", `/api/projects/${project}`, { name: "Renamed" });
+  await send("PATCH", "/api/person", { name: "Someone" });
+  const approvals = async () => (await view()).revisions[0]?.approvals;
+  expect(await approvals()).toMatchObject([{ approver: "Someone" }]);
+  await send("PATCH", "/api/person", { name: "You" });
+
+  // Someone who edits the database cannot make an approval.
+  await db.execute(sql`
+    UPDATE approvals SET approved_at = approved_at + interval '1 day'
+    WHERE revision_id = ${revision}`);
+  expect(await approvals()).toEqual([]);
 });
 
 type SetUp = Awaited<ReturnType<typeof setUp>> & {

@@ -1,4 +1,5 @@
 export * from "./api.ts";
+export * from "./approval.ts";
 export * from "./glossary.ts";
 export * from "./hash.ts";
 export * from "./plan.ts";

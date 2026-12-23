@@ -57,7 +57,7 @@ test("server.API.1: a plan is created, submitted, edited and put back", async ({
   await add(page);
   await page.getByRole("button", { name: "Submit" }).click();
   await expect(page.getByText(/^Revision 1/)).toBeVisible();
-  await expect(page.getByRole("button", { name: "Submit" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Submit" })).toHaveCount(0);
 
   await add(page);
   await expect(page.getByText(/^Edited since revision 1/)).toBeVisible();

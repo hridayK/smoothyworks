@@ -1,4 +1,4 @@
-import type { GlossaryTerm, PlanView } from "@planner/schema";
+import type { GlossaryTerm, PlanView, RevisionSummary } from "@planner/schema";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useReactFlow } from "@xyflow/react";
 import { useEffect, useState, useSyncExternalStore } from "react";
@@ -43,13 +43,14 @@ const SAVE_LABEL: Record<SaveStatus, string> = {
 function revisionLabel({ revisions, changed }: PlanView): string {
   const [newest] = revisions;
   if (!newest) return "Not submitted yet";
-  return changed
-    ? `Edited since revision ${newest.number}`
-    : `Revision ${newest.number}`;
+  if (changed) return `Edited since revision ${newest.number}`;
+  const by = newest.approvals.map(({ approver }) => approver).join(", ");
+  return `Revision ${newest.number}, ${by ? `approved by ${by}` : "not approved"}`;
 }
 
 export function Editor({ view, onReload }: EditorProps) {
   const { id: planId, threads } = view;
+  const [newest] = view.revisions;
   // Only the first draft is used. Later ones would undo what is typed here.
   const history = useHistory(view.draft.plan);
   const { present: plan, edit, undo, redo } = history;
@@ -157,6 +158,19 @@ export function Editor({ view, onReload }: EditorProps) {
       await api.submit(planId, saver.version);
     });
 
+  // approve.SIGN.1
+  /** Approves what is on screen, which is only possible without new edits. */
+  async function approve(revision: RevisionSummary) {
+    const open = threads.filter((thread) => !thread.resolved).length;
+    const count = open === 1 ? "1 comment is" : `${open} comments are`;
+    const question = `${count} still open. Approve revision ${revision.number} anyway?`;
+    if (open > 0 && !window.confirm(question)) return;
+    await attempt(async () => {
+      await saveFirst();
+      await api.approve(revision.id);
+    });
+  }
+
   async function discard() {
     const question = `Discard every edit since revision ${view.revisions[0]?.number}? This cannot be undone.`;
     if (!window.confirm(question)) return;
@@ -233,9 +247,12 @@ export function Editor({ view, onReload }: EditorProps) {
         {view.changed && view.revisions.length > 0 && (
           <Button onClick={discard}>Discard edits</Button>
         )}
-        <Button onClick={submit} disabled={!view.changed}>
-          Submit
-        </Button>
+        {(view.changed || !newest) && <Button onClick={submit}>Submit</Button>}
+        {!view.changed && newest?.approvals.length === 0 && (
+          <Button onClick={() => approve(newest)} disabled={saving !== "saved"}>
+            Approve
+          </Button>
+        )}
         <ThemePicker />
       </header>
       {saving === "conflict" && (

@@ -1,22 +1,26 @@
 import {
+  approvalMessage,
   contentHash,
   type Plan,
   type PlanFile,
   type PlanView,
   type RevisionSummary,
+  verifyApproval,
 } from "@planner/schema";
-import { and, asc, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq } from "drizzle-orm";
 import { type Actor, change } from "./audit.ts";
 import { addThreads, listThreads } from "./comments.ts";
 import type { Database } from "./database.ts";
 import { conflict, forbidden, notFound, Problem } from "./problem.ts";
 import { getProject } from "./projects.ts";
+import type { Signer } from "./signing.ts";
 import {
   approvals,
   drafts,
   people,
   plans,
   revisions,
+  signingKeys,
   threads,
 } from "./tables.ts";
 
@@ -91,21 +95,47 @@ async function listRevisions(
     .where(eq(revisions.planId, planId))
     .orderBy(desc(revisions.number));
   if (rows.length === 0) return [];
-  const approved = await db
+  const signed = await db
     .select({
       revisionId: approvals.revisionId,
+      approverId: approvals.approverId,
       approver: people.name,
       approvedAt: approvals.approvedAt,
+      signature: approvals.signature,
+      publicKey: signingKeys.publicKey,
+      plan: revisions.content,
+      contentHash: revisions.contentHash,
     })
     .from(approvals)
     .innerJoin(people, eq(people.id, approvals.approverId))
-    .where(
-      inArray(
-        approvals.revisionId,
-        rows.map((row) => row.id),
+    .innerJoin(
+      signingKeys,
+      and(
+        eq(signingKeys.id, approvals.keyId),
+        eq(signingKeys.personId, approvals.approverId),
       ),
     )
+    .innerJoin(revisions, eq(revisions.id, approvals.revisionId))
+    .where(eq(revisions.planId, planId))
     .orderBy(asc(approvals.approvedAt));
+  // A row alone proves nothing. Only a signature that fits the plan counts.
+  const valid = await Promise.all(
+    signed.map((row) =>
+      verifyApproval(
+        row.plan,
+        {
+          project: row.plan.project,
+          feature: row.plan.feature,
+          contentHash: row.contentHash,
+          approver: row.approverId,
+          approvedAt: row.approvedAt.toISOString(),
+        },
+        row.signature,
+        row.publicKey,
+      ),
+    ),
+  );
+  const approved = signed.filter((_, index) => valid[index]);
   return rows.map((row) => ({
     ...row,
     createdAt: row.createdAt.toISOString(),
@@ -343,10 +373,12 @@ export async function getRevision(db: Database, id: string) {
   };
 }
 
-/** Records that a person approves a revision. Only the newest one counts. */
+// approve.SIGN.1
+/** Signs a revision for a person. Only the newest one can be approved. */
 export function approveRevision(
   db: Database,
   actor: Actor,
+  signer: Signer,
   revisionId: string,
 ) {
   // auth.AGENT.2: checked here too, so no other way in can skip it.
@@ -368,9 +400,25 @@ export function approveRevision(
         `Revision ${revision.number} is no longer the newest one.`,
       );
     }
+    const approvedAt = new Date();
+    const signature = signer.sign(
+      approvalMessage({
+        project: plan.projectId,
+        feature: plan.feature,
+        contentHash: revision.contentHash,
+        approver: actor.id,
+        approvedAt: approvedAt.toISOString(),
+      }),
+    );
     const [approval] = await tx
       .insert(approvals)
-      .values({ revisionId, approverId: actor.id })
+      .values({
+        revisionId,
+        approverId: actor.id,
+        approvedAt,
+        keyId: signer.keyId,
+        signature,
+      })
       .onConflictDoNothing()
       .returning();
     if (!approval) throw conflict("You already approved this revision.");

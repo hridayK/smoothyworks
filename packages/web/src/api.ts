@@ -74,6 +74,8 @@ export const api = {
     send("POST", `/plans/${id}/discard`, { version }),
   submit: (id: string, version: number) =>
     send("POST", `/plans/${id}/revisions`, { version }),
+  approve: (revisionId: string) =>
+    send("POST", `/revisions/${revisionId}/approvals`),
   comment: (planId: string, target: Target, text: string) =>
     send("POST", `/plans/${planId}/threads`, { target, text }),
   reply: (threadId: string, text: string) =>

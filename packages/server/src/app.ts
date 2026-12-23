@@ -45,6 +45,7 @@ import {
 } from "./projects.ts";
 import { sameSecret } from "./secrets.ts";
 import { createSession, SESSION_DAYS, SignInLinks } from "./signIn.ts";
+import type { Signer } from "./signing.ts";
 
 async function read<T>(c: Context, schema: z.ZodType<T>): Promise<T> {
   let body: unknown;
@@ -84,10 +85,12 @@ export type AppOptions = {
   hosts: () => readonly string[];
   /** Known only to programs that can read this user's files. */
   secret: string;
+  /** Signs approvals in the name of that person. */
+  signer: Signer;
 };
 
 // server.API.1
-export function createApp({ db, personId, hosts, secret }: AppOptions) {
+export function createApp({ db, personId, hosts, secret, signer }: AppOptions) {
   const app = new Hono<Env>();
   const links = new SignInLinks();
   const local: Actor = { kind: "person", id: personId };
@@ -220,7 +223,10 @@ export function createApp({ db, personId, hosts, secret }: AppOptions) {
     c.json(await getRevision(db, idOf(c, "revision"))),
   );
   app.post("/api/revisions/:id/approvals", async (c) =>
-    c.json(await approveRevision(db, c.get("actor"), idOf(c, "revision")), 201),
+    c.json(
+      await approveRevision(db, c.get("actor"), signer, idOf(c, "revision")),
+      201,
+    ),
   );
 
   app.post("/api/plans/:id/threads", async (c) => {

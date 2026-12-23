@@ -7,6 +7,7 @@ import { openDatabase } from "./database.ts";
 import { claim } from "./lock.ts";
 import { localPerson } from "./projects.ts";
 import { newSecret } from "./secrets.ts";
+import { openSigner } from "./signing.ts";
 
 /** Only this computer can reach this address. */
 const HOST = "127.0.0.1";
@@ -38,6 +39,7 @@ export async function start({
     const { db, close: closeDatabase } = await openDatabase(folder);
     undo.push(closeDatabase);
     const person = await localPerson(db);
+    const signer = await openSigner(db, person.id, folder);
     const secret = newSecret();
     const hosts: string[] = canvasHost ? [canvasHost] : [];
     const app = createApp({
@@ -45,6 +47,7 @@ export async function start({
       personId: person.id,
       hosts: () => hosts,
       secret,
+      signer,
     });
     if (webFolder) {
       app.use("*", serveStatic({ root: webFolder }));
