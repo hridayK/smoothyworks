@@ -28,3 +28,9 @@ test.skipIf(!existsSync(new URL("../BUILD_PLAN.md", import.meta.url)))(
     expect(rules(read("CLAUDE.md"))).toBe(rules(read("BUILD_PLAN.md")));
   },
 );
+
+test("setup.CI.1: pull requests run the full check", () => {
+  const workflow = read(".github/workflows/check.yml");
+  expect(workflow).toMatch(/^ {2}pull_request:/m);
+  expect(workflow).toMatch(/^ {6}- run: pnpm check$/m);
+});
