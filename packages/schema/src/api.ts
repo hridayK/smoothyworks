@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { termSchema } from "./glossary.ts";
 import { FEATURE_PATTERN, type Plan, planSchema } from "./plan.ts";
 import { planFileSchema, type Thread, targetSchema } from "./planFile.ts";
 
@@ -29,6 +30,8 @@ export const requests = {
   newThread: z.strictObject({ target: targetSchema, text: words }),
   newComment: z.strictObject({ text: words }),
   resolve: z.strictObject({ resolved: z.boolean() }),
+  newTerm: termSchema,
+  editTerm: z.strictObject({ version, entry: termSchema }),
 };
 
 export type Person = { id: string; name: string };

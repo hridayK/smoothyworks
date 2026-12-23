@@ -5,6 +5,13 @@ import { type Actor, listEvents } from "./audit.ts";
 import { replyToThread, resolveThread, startThread } from "./comments.ts";
 import type { Database } from "./database.ts";
 import {
+  addTerm,
+  deleteTerm,
+  listTerms,
+  termHistory,
+  updateTerm,
+} from "./glossary.ts";
+import {
   approveRevision,
   createPlan,
   discardDraft,
@@ -137,6 +144,25 @@ export function createApp(db: Database, actor: Actor) {
     const { resolved } = await read(c, requests.resolve);
     const id = idOf(c, "comment thread");
     return c.json(await resolveThread(db, actor, id, resolved));
+  });
+
+  app.get("/api/projects/:id/glossary", async (c) =>
+    c.json(await listTerms(db, idOf(c, "project"))),
+  );
+  app.post("/api/projects/:id/glossary", async (c) => {
+    const entry = await read(c, requests.newTerm);
+    return c.json(await addTerm(db, actor, idOf(c, "project"), entry), 201);
+  });
+  app.get("/api/glossary/:id/history", async (c) =>
+    c.json(await termHistory(db, idOf(c, "term"))),
+  );
+  app.put("/api/glossary/:id", async (c) => {
+    const { version, entry } = await read(c, requests.editTerm);
+    return c.json(await updateTerm(db, actor, idOf(c, "term"), version, entry));
+  });
+  app.delete("/api/glossary/:id", async (c) => {
+    const { version } = await read(c, requests.atVersion);
+    return c.json(await deleteTerm(db, actor, idOf(c, "term"), version));
   });
 
   app.all("/api/*", () => {

@@ -47,7 +47,11 @@ export async function listEvents(
     .where(eq(auditEvents.projectId, projectId))
     .orderBy(desc(auditEvents.position))
     .limit(500);
-  return rows.map((row) => ({
+  return rows.map(toEvent);
+}
+
+export function toEvent(row: typeof auditEvents.$inferSelect): AuditEvent {
+  return {
     id: row.id,
     actor: { kind: row.actorKind, id: row.actorId },
     action: row.action,
@@ -55,5 +59,5 @@ export async function listEvents(
     subjectId: row.subjectId,
     detail: row.detail,
     createdAt: row.createdAt.toISOString(),
-  }));
+  };
 }

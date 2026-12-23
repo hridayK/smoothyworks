@@ -6,6 +6,7 @@ import {
   integer,
   json,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   unique,
@@ -140,4 +141,35 @@ export const auditEvents = pgTable(
     createdAt: createdAt(),
   },
   (table) => [index().on(table.projectId, table.position)],
+);
+
+// glossary.TERM.1
+/** What the words of a project mean. */
+export const glossaryTerms = pgTable(
+  "glossary_terms",
+  {
+    id: id(),
+    projectId: uuid()
+      .notNull()
+      .references(() => projects.id),
+    term: text().notNull(),
+    meaning: text().notNull(),
+    otherNames: json().$type<string[]>().notNull(),
+    version: integer().notNull().default(1),
+    createdAt: createdAt(),
+  },
+  (table) => [index().on(table.projectId)],
+);
+
+/** Every name in lowercase, so the database refuses to explain one twice. */
+export const glossaryNames = pgTable(
+  "glossary_names",
+  {
+    projectId: uuid().notNull(),
+    name: text().notNull(),
+    termId: uuid()
+      .notNull()
+      .references(() => glossaryTerms.id, { onDelete: "cascade" }),
+  },
+  (table) => [primaryKey({ columns: [table.projectId, table.name] })],
 );

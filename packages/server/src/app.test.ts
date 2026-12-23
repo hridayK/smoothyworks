@@ -204,10 +204,71 @@ test("server.API.1: the project list shows each plan and its revision", async ()
   ]);
 });
 
+const queue = {
+  term: "Dead-letter queue",
+  meaning: "Holds messages that could not be delivered.",
+  otherNames: ["DLQ"],
+};
+
+test("glossary.TERM.1: two entries cannot share a name, ignoring case", async () => {
+  const { project } = await setUp();
+  const path = `/api/projects/${project}/glossary`;
+  const add = (entry: object) => send("POST", path, { ...queue, ...entry });
+  expect((await add({})).status).toBe(201);
+  for (const entry of [
+    { otherNames: [] },
+    { term: "dlq", otherNames: [] },
+    { term: "Failed topic", otherNames: ["dead-letter  QUEUE"] },
+  ]) {
+    const refused = await add(entry);
+    expect(refused.status).toBe(409);
+    expect(refused.body.message).toContain("already in the glossary");
+  }
+  expect((await add({ term: "Dlq" })).status).toBe(400);
+  expect((await send("GET", path)).body).toHaveLength(1);
+
+  const other = await setUp();
+  const there = `/api/projects/${other.project}/glossary`;
+  expect((await send("POST", there, queue)).status).toBe(201);
+});
+
+test("glossary.TERM.1: the history shows what a term meant before", async () => {
+  const { project } = await setUp();
+  const path = `/api/projects/${project}/glossary`;
+  const { id } = (await send("POST", path, queue)).body;
+  const edit = (version: number, meaning: string) =>
+    send("PUT", `/api/glossary/${id}`, {
+      version,
+      entry: { ...queue, meaning },
+    });
+  expect((await edit(1, "New meaning.")).body).toEqual({ version: 2 });
+  expect((await edit(1, "Outdated.")).status).toBe(409);
+  expect((await send("GET", path)).body).toEqual([
+    { ...queue, id, version: 2, meaning: "New meaning." },
+  ]);
+  await send("DELETE", `/api/glossary/${id}`, { version: 2 });
+  expect((await send("GET", path)).body).toEqual([]);
+  expect((await send("POST", path, queue)).status).toBe(201);
+
+  const events = await send("GET", `/api/glossary/${id}/history`);
+  expect(events.body).toMatchObject([
+    {
+      action: "glossary.delete",
+      detail: { from: { meaning: "New meaning." } },
+    },
+    {
+      action: "glossary.edit",
+      detail: { from: queue, to: { meaning: "New meaning." } },
+    },
+    { action: "glossary.add", detail: { to: queue } },
+  ]);
+});
+
 type SetUp = Awaited<ReturnType<typeof setUp>> & {
   draft: PlanView["draft"];
   revision: string;
   thread: string;
+  term: string;
 };
 /** One valid request for each route that changes something. */
 const writes: Record<
@@ -273,6 +334,21 @@ const writes: Record<
     path: ({ thread }) => `/api/threads/${thread}`,
     body: () => ({ resolved: true }),
   },
+  "POST /api/projects/:id/glossary": {
+    action: "glossary.add",
+    path: ({ project }) => `/api/projects/${project}/glossary`,
+    body: () => ({ term: "Topic", meaning: "A stream.", otherNames: [] }),
+  },
+  "PUT /api/glossary/:id": {
+    action: "glossary.edit",
+    path: ({ term }) => `/api/glossary/${term}`,
+    body: () => ({ version: 1, entry: queue }),
+  },
+  "DELETE /api/glossary/:id": {
+    action: "glossary.delete",
+    path: ({ term }) => `/api/glossary/${term}`,
+    body: () => ({ version: 1 }),
+  },
 };
 
 describe("server.STORE.3: every write route records one event", () => {
@@ -302,7 +378,18 @@ describe("server.STORE.3: every write route records one event", () => {
       target: { kind: "node", id: "api" },
       text: "Hi",
     });
-    const all = { ...at, draft, revision, thread: started.body.id };
+    const added = await send(
+      "POST",
+      `/api/projects/${at.project}/glossary`,
+      queue,
+    );
+    const all = {
+      ...at,
+      draft,
+      revision,
+      thread: started.body.id,
+      term: added.body.id,
+    };
 
     const before = await db.select().from(auditEvents);
     const known = new Set(before.map((event) => event.id));
@@ -310,9 +397,9 @@ describe("server.STORE.3: every write route records one event", () => {
     const done = await send(method, write.path(all), write.body?.(all));
     expect(done.status).toBeLessThan(300);
     const after = await db.select().from(auditEvents);
-    const added = after.filter((event) => !known.has(event.id));
-    expect(added).toHaveLength(1);
-    expect(added[0]).toMatchObject({
+    const events = after.filter((event) => !known.has(event.id));
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({
       action: write.action,
       actorKind: "person",
       actorId: me.id,
