@@ -1,18 +1,19 @@
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { networkInterfaces, tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, expect, test } from "vitest";
+import { afterAll, afterEach, beforeAll, expect, test } from "vitest";
 import { start } from "./start.ts";
 
 let folder: string;
 const running: { close: () => Promise<void> }[] = [];
-beforeEach(async () => {
+// One folder for every test, because making a database takes seconds.
+beforeAll(async () => {
   folder = await mkdtemp(join(tmpdir(), "planner-start-"));
 });
 afterEach(async () => {
   for (const server of running.splice(0)) await server.close();
-  await rm(folder, { recursive: true, force: true });
 });
+afterAll(() => rm(folder, { recursive: true, force: true }));
 
 async function run(webFolder?: string) {
   const server = await start({
@@ -60,8 +61,8 @@ test("server.START.1: it starts again after a crash", async () => {
 test("server.START.1: the canvas is served with the API", async () => {
   await writeFile(join(folder, "index.html"), "<p>canvas</p>");
   const { url } = await run(folder);
-  for (const path of ["/", "/plans/some-id"]) {
+  for (const path of ["/", "/plans/some-id", "/sign-in"]) {
     expect(await (await fetch(url + path)).text()).toBe("<p>canvas</p>");
   }
-  expect((await fetch(`${url}/api/nothing`)).status).toBe(404);
+  expect((await fetch(`${url}/api/nothing`)).status).toBe(401);
 });

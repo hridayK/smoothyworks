@@ -4,7 +4,7 @@ import { z } from "zod";
 import { type Actor, change } from "./audit.ts";
 import type { Database } from "./database.ts";
 import { notFound } from "./problem.ts";
-import { comments, people, plans, threads } from "./tables.ts";
+import { agentTokens, comments, people, plans, threads } from "./tables.ts";
 
 export async function listThreads(
   db: Database,
@@ -17,11 +17,13 @@ export async function listThreads(
       createdAt: comments.createdAt,
       importedAuthor: comments.importedAuthor,
       authorName: people.name,
+      agentName: agentTokens.name,
       thread: threads,
     })
     .from(threads)
     .innerJoin(comments, eq(comments.threadId, threads.id))
     .leftJoin(people, eq(people.id, comments.authorId))
+    .leftJoin(agentTokens, eq(agentTokens.id, comments.authorId))
     .where(eq(threads.planId, planId))
     .orderBy(asc(threads.position), asc(comments.position));
   const byId = new Map<string, Thread>();
@@ -34,7 +36,11 @@ export async function listThreads(
     };
     found.comments.push({
       id: comment.id,
-      author: comment.importedAuthor ?? comment.authorName ?? "Agent",
+      author:
+        comment.importedAuthor ??
+        comment.authorName ??
+        comment.agentName ??
+        "Unknown",
       createdAt: comment.createdAt.toISOString(),
       text: comment.text,
     });

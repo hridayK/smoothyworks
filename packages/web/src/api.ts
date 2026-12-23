@@ -3,10 +3,12 @@ import type {
   AuditEvent,
   GlossaryTerm,
   NewTerm,
+  Person,
   Plan,
   PlanFile,
   PlanView,
   ProjectSummary,
+  RevisionView,
   Target,
 } from "@planner/schema";
 
@@ -37,6 +39,9 @@ async function send<T>(
   );
 }
 
+export const isSignedOut = (error: unknown) =>
+  error instanceof ApiError && error.problem.code === "signed-out";
+
 /** Words for a person, whatever went wrong. */
 export function messageOf(error: unknown): string {
   if (!(error instanceof ApiError)) {
@@ -50,6 +55,8 @@ type Created = { id: string };
 
 // server.API.1
 export const api = {
+  signIn: (token: string) => send("POST", "/sign-in", { token }),
+  person: () => send<Person>("GET", "/person"),
   projects: () => send<ProjectSummary[]>("GET", "/projects"),
   createProject: (name: string) => send<Created>("POST", "/projects", { name }),
   renameProject: (id: string, name: string) =>
@@ -68,6 +75,9 @@ export const api = {
     send("POST", `/plans/${id}/discard`, { version }),
   submit: (id: string, version: number) =>
     send("POST", `/plans/${id}/revisions`, { version }),
+  revision: (id: string) => send<RevisionView>("GET", `/revisions/${id}`),
+  approve: (revisionId: string) =>
+    send("POST", `/revisions/${revisionId}/approvals`),
   comment: (planId: string, target: Target, text: string) =>
     send("POST", `/plans/${planId}/threads`, { target, text }),
   reply: (threadId: string, text: string) =>

@@ -110,6 +110,17 @@ export const comments = pgTable(
   (table) => [index().on(table.threadId)],
 );
 
+// approve.SIGN.1
+/** Public keys only. They are kept for good, to check old approvals. */
+export const signingKeys = pgTable("signing_keys", {
+  id: id(),
+  personId: uuid()
+    .notNull()
+    .references(() => people.id),
+  publicKey: text().notNull(),
+  createdAt: createdAt(),
+});
+
 export const approvals = pgTable(
   "approvals",
   {
@@ -121,6 +132,10 @@ export const approvals = pgTable(
       .notNull()
       .references(() => people.id),
     approvedAt: createdAt(),
+    keyId: uuid()
+      .notNull()
+      .references(() => signingKeys.id),
+    signature: text().notNull(),
   },
   (table) => [unique().on(table.revisionId, table.approverId)],
 );
@@ -173,3 +188,27 @@ export const glossaryNames = pgTable(
   },
   (table) => [primaryKey({ columns: [table.projectId, table.name] })],
 );
+
+// auth.PERSON.1
+/** Signed-in browsers. Only a hash is kept, so the data cannot sign in. */
+export const sessions = pgTable("sessions", {
+  id: id(),
+  personId: uuid()
+    .notNull()
+    .references(() => people.id),
+  tokenHash: text().notNull().unique(),
+  createdAt: createdAt(),
+  expiresAt: timestamp({ withTimezone: true }).notNull(),
+});
+
+// auth.AGENT.1
+export const agentTokens = pgTable("agent_tokens", {
+  id: id(),
+  name: text().notNull(),
+  createdBy: uuid()
+    .notNull()
+    .references(() => people.id),
+  tokenHash: text().notNull().unique(),
+  createdAt: createdAt(),
+  revokedAt: timestamp({ withTimezone: true }),
+});

@@ -21,4 +21,10 @@ export function goTo(path: string) {
   tell();
 }
 
+/** Goes to another page without leaving this one in the history. */
+export function replaceWith(path: string) {
+  window.history.replaceState(null, "", path);
+  tell();
+}
+
 export const planPath = (id: string) => `/plans/${id}`;

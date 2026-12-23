@@ -30,11 +30,22 @@ export const requests = {
   newThread: z.strictObject({ target: targetSchema, text: words }),
   newComment: z.strictObject({ text: words }),
   resolve: z.strictObject({ resolved: z.boolean() }),
+  signIn: z.strictObject({ token: z.string() }),
   newTerm: termSchema,
   editTerm: z.strictObject({ version, entry: termSchema }),
 };
 
 export type Person = { id: string; name: string };
+
+export type AgentToken = {
+  id: string;
+  name: string;
+  createdAt: string;
+  revokedAt: string | null;
+};
+
+/** Where a browser goes to sign in. The token stays out of server logs. */
+export const signInPath = (token: string) => `/sign-in#${token}`;
 
 export type PlanSummary = {
   id: string;
@@ -79,9 +90,24 @@ export type AuditEvent = {
   createdAt: string;
 };
 
+export type RevisionView = {
+  id: string;
+  planId: string;
+  number: number;
+  contentHash: string;
+  plan: Plan;
+};
+
 /** The body of every failed request. */
 export type ApiProblem = {
-  code: "invalid" | "not-found" | "conflict" | "exists" | "failed";
+  code:
+    | "invalid"
+    | "signed-out"
+    | "forbidden"
+    | "not-found"
+    | "conflict"
+    | "exists"
+    | "failed";
   message: string;
   errors?: { path: string; message: string }[];
   /** With "exists": the plan that is already there. */

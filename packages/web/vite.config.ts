@@ -7,6 +7,7 @@ export default defineConfig({
   server: {
     host: "127.0.0.1",
     // "pnpm dev" runs the server next to this one.
+    strictPort: true,
     proxy: { "/api": "http://127.0.0.1:4317" },
   },
 });

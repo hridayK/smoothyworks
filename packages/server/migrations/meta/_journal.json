@@ -22,6 +22,20 @@
       "when": 1798025149095,
       "tag": "0002_glossary",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798025732878,
+      "tag": "0003_sign_in",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798025877476,
+      "tag": "0004_signed_approvals",
+      "breakpoints": true
     }
   ]
 }

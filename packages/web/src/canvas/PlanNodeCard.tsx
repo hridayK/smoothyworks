@@ -1,7 +1,8 @@
-import type { PlanNode, PlanStep } from "@planner/schema";
+import type { Change, PlanNode, PlanStep } from "@planner/schema";
 import { Handle, type Node, type NodeProps, Position } from "@xyflow/react";
 import { CommentCount } from "../comments/CommentCount.tsx";
 import { Explained } from "../glossary/Explained.tsx";
+import { CHANGES, ChangeLabel } from "./changes.tsx";
 import { NODE_KINDS, NodeIcon } from "./nodeKinds.tsx";
 
 export type PlanFlowNode = Node<
@@ -15,6 +16,9 @@ export type PlanFlowNode = Node<
     /** Open comment threads, by step ID, and on the node itself. */
     stepComments: Record<string, number>;
     nodeComments: number;
+    /** When comparing: what happened to the node, and to each of its steps. */
+    change?: Change | undefined;
+    stepChanges?: Record<string, Change>;
   },
   "plan"
 >;
@@ -25,15 +29,18 @@ export function stepCount(count: number): string {
 
 export function PlanNodeCard({ data, selected }: NodeProps<PlanFlowNode>) {
   const { node, steps, expanded, onToggle, selectedStep, onSelectStep } = data;
-  const { stepComments, nodeComments } = data;
+  const { stepComments, nodeComments, change, stepChanges = {} } = data;
+  const border = change
+    ? `border-2 ${CHANGES[change].border}`
+    : "border border-control";
   const allComments = Object.values(stepComments).reduce(
     (sum, count) => sum + count,
     nodeComments,
   );
   return (
     <div
-      className={`w-80 rounded-xl border bg-surface shadow-sm ${
-        selected ? "border-accent outline-2 outline-accent" : "border-control"
+      className={`w-80 rounded-xl bg-surface shadow-sm ${
+        selected ? "border border-accent outline-2 outline-accent" : border
       }`}
     >
       <Handle
@@ -51,6 +58,7 @@ export function PlanNodeCard({ data, selected }: NodeProps<PlanFlowNode>) {
             {NODE_KINDS[node.type].label} · {stepCount(steps.length)}
           </div>
         </div>
+        <ChangeLabel change={change} />
         <CommentCount count={allComments} />
         <button
           type="button"
@@ -102,9 +110,12 @@ export function PlanNodeCard({ data, selected }: NodeProps<PlanFlowNode>) {
                 />
                 <span className="flex items-center justify-between gap-2 font-mono text-xs text-muted">
                   {step.id}
+                  <ChangeLabel change={stepChanges[step.id]} />
                   <CommentCount count={stepComments[step.id] ?? 0} />
                 </span>
-                <span className="block text-sm">
+                <span
+                  className={`block text-sm ${stepChanges[step.id] === "removed" ? "line-through" : ""}`}
+                >
                   <Explained text={step.text} />
                 </span>
               </li>

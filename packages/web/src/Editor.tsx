@@ -1,10 +1,11 @@
-import type { GlossaryTerm, PlanView } from "@planner/schema";
+import type { GlossaryTerm, PlanView, RevisionSummary } from "@planner/schema";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useReactFlow } from "@xyflow/react";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { ApiError, api, messageOf } from "./api.ts";
 import { autoLayout, NODE_HEIGHT, NODE_WIDTH } from "./canvas/layout.ts";
 import { fitOptions, PlanCanvas } from "./canvas/PlanCanvas.tsx";
+import { Compare } from "./compare/Compare.tsx";
 import { Details } from "./details/Details.tsx";
 import { DraftSaver, type SaveStatus } from "./edit/draftSaver.ts";
 import {
@@ -43,13 +44,14 @@ const SAVE_LABEL: Record<SaveStatus, string> = {
 function revisionLabel({ revisions, changed }: PlanView): string {
   const [newest] = revisions;
   if (!newest) return "Not submitted yet";
-  return changed
-    ? `Edited since revision ${newest.number}`
-    : `Revision ${newest.number}`;
+  if (changed) return `Edited since revision ${newest.number}`;
+  const by = newest.approvals.map(({ approver }) => approver).join(", ");
+  return `Revision ${newest.number}, ${by ? `approved by ${by}` : "not approved"}`;
 }
 
 export function Editor({ view, onReload }: EditorProps) {
   const { id: planId, threads } = view;
+  const [newest] = view.revisions;
   // Only the first draft is used. Later ones would undo what is typed here.
   const history = useHistory(view.draft.plan);
   const { present: plan, edit, undo, redo } = history;
@@ -69,6 +71,8 @@ export function Editor({ view, onReload }: EditorProps) {
   const [problem, setProblem] = useState<string | null>(null);
   const [asText, setAsText] = useState(false);
   const [showGlossary, setShowGlossary] = useState(false);
+  const [comparing, setComparing] = useState(false);
+  const canCompare = view.revisions.length > (view.changed ? 0 : 1);
   const projectId = view.project.id;
   const { data: terms = NO_TERMS } = useQuery({
     queryKey: ["glossary", projectId],
@@ -157,6 +161,19 @@ export function Editor({ view, onReload }: EditorProps) {
       await api.submit(planId, saver.version);
     });
 
+  // approve.SIGN.1
+  /** Approves what is on screen, which is only possible without new edits. */
+  async function approve(revision: RevisionSummary) {
+    const open = threads.filter((thread) => !thread.resolved).length;
+    const count = open === 1 ? "1 comment is" : `${open} comments are`;
+    const question = `${count} still open. Approve revision ${revision.number} anyway?`;
+    if (open > 0 && !window.confirm(question)) return;
+    await attempt(async () => {
+      await saveFirst();
+      await api.approve(revision.id);
+    });
+  }
+
   async function discard() {
     const question = `Discard every edit since revision ${view.revisions[0]?.number}? This cannot be undone.`;
     if (!window.confirm(question)) return;
@@ -168,6 +185,7 @@ export function Editor({ view, onReload }: EditorProps) {
   }
 
   useEffect(() => {
+    if (comparing) return; // Nothing can be edited then.
     function onKeyDown(event: KeyboardEvent) {
       const at = event.target as HTMLElement;
       if (at.closest("input, textarea, select")) return;
@@ -190,7 +208,7 @@ export function Editor({ view, onReload }: EditorProps) {
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [selected, edit, undo, redo]);
+  }, [comparing, selected, edit, undo, redo]);
 
   return (
     <div className="flex h-full flex-col bg-page text-ink">
@@ -205,37 +223,49 @@ export function Editor({ view, onReload }: EditorProps) {
             <span role="status">{SAVE_LABEL[saving]}</span>
           </p>
         </div>
-        <Button onClick={undo} disabled={!history.canUndo}>
+        <Button onClick={undo} disabled={comparing || !history.canUndo}>
           Undo
         </Button>
-        <Button onClick={redo} disabled={!history.canRedo}>
+        <Button onClick={redo} disabled={comparing || !history.canRedo}>
           Redo
         </Button>
-        <Button onClick={addAtCentre} disabled={asText}>
+        <Button onClick={addAtCentre} disabled={asText || comparing}>
           Add node
         </Button>
-        <Button onClick={tidy} disabled={asText}>
+        <Button onClick={tidy} disabled={asText || comparing}>
           Tidy
         </Button>
         <Button onClick={() => download({ plan, comments: threads })}>
           Export
         </Button>
-        <Button onClick={() => setAsText(!asText)}>
+        <Button onClick={() => setAsText(!asText)} disabled={comparing}>
           {asText ? "Show graph" : "Show text"}
         </Button>
         <Button
           aria-pressed={showGlossary}
-          disabled={asText}
+          disabled={asText || comparing}
           onClick={() => setShowGlossary(!showGlossary)}
         >
           Glossary
         </Button>
+        {view.revisions.length > 0 && (
+          <Button
+            aria-pressed={comparing}
+            disabled={!comparing && !canCompare}
+            onClick={() => setComparing(!comparing)}
+          >
+            Compare
+          </Button>
+        )}
         {view.changed && view.revisions.length > 0 && (
           <Button onClick={discard}>Discard edits</Button>
         )}
-        <Button onClick={submit} disabled={!view.changed}>
-          Submit
-        </Button>
+        {(view.changed || !newest) && <Button onClick={submit}>Submit</Button>}
+        {!view.changed && newest?.approvals.length === 0 && (
+          <Button onClick={() => approve(newest)} disabled={saving !== "saved"}>
+            Approve
+          </Button>
+        )}
         <ThemePicker />
       </header>
       {saving === "conflict" && (
@@ -251,7 +281,14 @@ export function Editor({ view, onReload }: EditorProps) {
           <Button onClick={() => setProblem(null)}>Dismiss</Button>
         </Alert>
       )}
-      {asText ? (
+      {comparing ? (
+        <GlossaryProvider terms={terms}>
+          <Compare
+            revisions={view.revisions}
+            draft={view.changed ? plan : null}
+          />
+        </GlossaryProvider>
+      ) : asText ? (
         <main className="min-h-0 flex-1 overflow-y-auto">
           <pre className="mx-auto max-w-3xl px-6 py-8 font-sans whitespace-pre-wrap">
             {planText(plan)}

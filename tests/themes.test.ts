@@ -41,6 +41,9 @@ const text: [string, string][] = [
   ),
   ["on-badge", "badge"],
   ["on-danger", "danger"],
+  ["on-added", "added"],
+  ["on-removed", "removed"],
+  ["on-changed", "changed"],
   ...NODE_TYPES.map((type): [string, string] => [
     `on-kind-${type}`,
     `kind-${type}`,
@@ -53,6 +56,10 @@ const shapes: [string, string][] = [
   ["accent", "page"],
   ["accent", "surface"],
   ["accent", "selected"],
+  // Changed items also use these for borders and lines.
+  ["on-added", "page"],
+  ["on-removed", "page"],
+  ["on-changed", "page"],
 ];
 
 describe.each(THEMES)("canvas.THEME.1: the $label theme", ({ id }) => {

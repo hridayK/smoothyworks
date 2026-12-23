@@ -8,9 +8,9 @@ pull request check shows which steps made it into the code.
 
 The product has no final name yet. The command and packages use `planner`.
 
-**Status:** early development. You can draw, comment on and submit plans, and
-keep a glossary for each project. Approving plans and connecting an agent come
-next.
+**Status:** early development. You can draw, comment on, submit, compare
+and approve plans, and keep a glossary for each project. Connecting an agent
+comes next.
 
 ## Development
 
@@ -18,15 +18,20 @@ You need Node 26 and pnpm 12.
 
 ```sh
 pnpm install
-pnpm exec playwright install chromium   # once, for the browser tests
-pnpm start    # build the canvas and run it at http://127.0.0.1:4317
-pnpm dev      # the same for development, at http://127.0.0.1:5173
+pnpm exec playwright install chromium webkit   # once, for the browser tests
+pnpm start    # build the canvas, run it and print a link to sign in
+pnpm dev      # the same for development, with changes shown at once
+pnpm planner  # any other command, such as: pnpm planner token list
 pnpm check    # type check, lint and tests
 pnpm format   # fix formatting and safe lint issues
 ```
 
-The server only listens on your own computer. It does not ask who is calling
-yet, so other programs on the computer can read and change your plans.
+The server only listens on your own computer. The sign-in link works once and
+keeps that browser signed in for 30 days. Run `pnpm start` again for a new link.
+
+Approving a plan signs it with a key in the data folder that only your user
+account can read. This prevents mistakes. It does not stop a program that runs
+as you, which could read the key too.
 
 Data is kept in your app data folder: `%LOCALAPPDATA%\planner` on Windows,
 `~/Library/Application Support/planner` on macOS and `~/.local/share/planner` on
