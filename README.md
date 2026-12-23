@@ -13,79 +13,131 @@ and approve plans, and keep a glossary for each project. Claude Code can draft
 plans and answer comments, and waits for approval before it edits code. The
 canvas and a pull request check show which steps are in the code.
 
-## Development
+## How to use it
 
-You need Node 26 and pnpm 12.
+You need Git, Node 26, pnpm 12 and Claude Code. There is no installer yet, so
+you run it from this repository. Run every `pnpm` command below in this folder.
 
-```sh
-pnpm install
-pnpm exec playwright install chromium webkit   # once, for the browser tests
-pnpm start    # build the canvas, run it and print a link to sign in
-pnpm dev      # the same for development, with changes shown at once
-pnpm planner  # any other command, such as: pnpm planner token list
-pnpm check    # type check, lint and tests
-pnpm format   # fix formatting and safe lint issues
-```
-
-The server only listens on your own computer. The sign-in link works once and
-keeps that browser signed in for 30 days. Run `pnpm start` again for a new link.
-
-Approving a plan signs it with a key in the data folder that only your user
-account can read. This prevents mistakes. It does not stop a program that runs
-as you, which could read the key too.
-
-### Connect Claude Code to a repository
-
-With the server running:
+### 1. Start it
 
 ```sh
-pnpm planner token create "Claude Code"   # shown once
-pnpm planner init ../my-repository        # safe to run again
+pnpm install   # once
+pnpm start     # keep this terminal open
 ```
 
-Keep the token in the `PLANNER_TOKEN` environment variable, and start Claude Code
-from a new terminal. `init` adds `planner.json` with the project ID, an entry in
-`.mcp.json`, a skill, and a hook in `.claude/settings.local.json`. It leaves
-other settings as they are. Commit everything but `settings.local.json`, which
-holds paths of this computer.
+Open the link it prints. The link works once and keeps that browser signed in
+for 30 days. Run `pnpm start` again for a new link. The server can only be
+reached from your own computer.
 
-The hook refuses edits until the newest revision of the plan is approved, or a
-small patch is declared. It asks you when the server is off. It covers the file
-editing tools of Claude Code, not files written by shell commands.
+To look around first, create a project and choose **Add the example**.
 
-### Trace steps into code
+### 2. Connect your repository
 
-`init` also tells the server where the repository is. Run it again after you
-move the folder. From then on, approving a plan writes these files there, ready
-to commit:
+In a second terminal, make a token for Claude Code. It is shown only once.
+
+```sh
+pnpm planner token create "Claude Code"
+```
+
+Save it as an environment variable:
+
+```sh
+setx PLANNER_TOKEN "<the token>"      # Windows
+export PLANNER_TOKEN="<the token>"    # macOS and Linux, in your shell profile
+```
+
+Then connect the repository you want to build in:
+
+```sh
+pnpm planner init ../my-repository    # safe to run again
+```
+
+One repository is one project. `init` adds these files and keeps your other
+settings:
+
+| File | What it does | Commit it? |
+| --- | --- | --- |
+| `planner.json` | Names the project | Yes |
+| `.mcp.json` | Lets Claude Code reach the planner | Yes |
+| `.claude/skills/visual-plan/` | Teaches Claude Code how to plan | Yes |
+| `.claude/settings.local.json` | Holds the hook that blocks edits without a plan | No, it has paths of this computer |
+
+Run `init` again if you move the repository.
+
+### 3. Ask for a feature
+
+Open a **new** terminal in your repository, so it knows the token. Start Claude
+Code on a new branch and ask as you normally would:
+
+> Add email notifications when an order ships.
+
+Claude Code drafts a plan, gives you a link and stops. Typos and other very small
+fixes need no plan. It declares those as a small patch and makes them right away.
+
+### 4. Review the plan
+
+Each box is a part of the system. Open one to see its steps, which are the things
+the code must do. Each step has an ID, such as `orders.EMAIL.1`.
+
+- **To change it yourself**, edit it on the canvas, then press **Submit**.
+- **To ask for a change**, select a box, line or step and write a comment. Then
+  tell Claude Code to read your comments. Reload the page to see its new version.
+- **To see what changed** between two versions, press **Compare**.
+- **To look up a word**, open the **Glossary**. Claude Code can suggest terms, and
+  you decide which ones to keep.
+
+### 5. Approve it
+
+Press **Approve**, then tell Claude Code to continue. Saying "looks good" in the
+chat is not enough. If the plan changes later, edits stop until you approve the
+new version.
+
+Approving also saves the plan in your repository. You are warned first when that
+repository is public, or when that is not clear. Commit these files with your
+code:
 
 | File | Holds |
 | --- | --- |
-| `.plans/<feature>.yaml` | The approved plan, its hash and signature |
-| `.plans/<feature>.accepted.yaml` | Steps a person accepted, with their code |
+| `.plans/<feature>.yaml` | The approved plan and its signature |
+| `.plans/<feature>.accepted.yaml` | The steps you accepted in step 6 |
 | `.plans/keys/` | Public keys that prove who approved |
 | `.plans/glossary.yaml` | What the words mean |
 
-You are warned first when the repository is public, or when that is not clear.
+### 6. Follow the build
 
-Each step is Planned, Tagged (a comment in the code names it), Tested (a passing
-test names it too), Accepted (a person accepted the code) or Needs review (the
-step or the code changed since). Comments and test names count, in code files
-that Git does not ignore. To see Tested, let your tests write a JUnit report and
-name it in `planner.json`:
+Claude Code puts the ID of each step in a comment above its code, and in the name
+of a test. Go back to the canvas to see how far each step is:
+
+| State | Meaning |
+| --- | --- |
+| Planned | No code names the step yet |
+| Tagged | A comment in the code names it |
+| Tested | A passing test names it too |
+| Accepted | You looked at the code and accepted it |
+| Needs review | The step or its code changed after you accepted it |
+
+Select a step to read its code or open it in VS Code. Press **Accept this code**
+when it does what the step says.
+
+To see Tested, set up your tests to write a JUnit report, and add its path to
+`planner.json`. Keep the project ID that is already there:
 
 ```json
 { "project": "...", "testReports": ["reports/junit.xml"] }
 ```
 
+### 7. Check that nothing was missed
+
 ```sh
-pnpm planner check ../my-repository   # needs no server
+pnpm planner check ../my-repository   # works without the server
 ```
 
-The check fails on a missing step, a step that is not in the plan, or a plan
-without a valid signature. It warns about steps that are Tagged or Needs review.
+It fails when a step is missing, when the code names a step that is not in the
+plan, or when a plan has no valid signature. It only warns about steps that are
+Tagged or Needs review.
 
-To check pull requests on GitHub, add this after the step that runs your tests:
+To check every pull request on GitHub, add this after the step that runs your
+tests:
 
 ```yaml
 - uses: hridayK/smoothyworks@main
@@ -93,11 +145,29 @@ To check pull requests on GitHub, add this after the step that runs your tests:
     reports: reports/junit.xml
 ```
 
-It trusts only the keys and the project ID that are already on the target
-branch, so a pull request cannot approve itself. Merge `planner.json` and
-`.plans/keys/` first. The job uses Node 26 from this step on.
+Merge `planner.json` and `.plans/keys/` into your main branch first. The check
+trusts only the keys that are already there, so a pull request cannot approve
+itself. The job uses Node 26 from this step on.
 
-### Data
+### If something goes wrong
+
+| Problem | What to do |
+| --- | --- |
+| Claude Code has no `planner` tools | Check that `pnpm start` is running and `PLANNER_TOKEN` is set, then restart Claude Code from a new terminal |
+| Every edit asks for permission, because the planner is not running | Run `pnpm start` |
+| Edits are refused | Approve the newest version of the plan |
+| The canvas does not show a new version | Reload the page |
+| All steps stay Planned | Run `init` again while the server runs, and check that the code has the step IDs in comments |
+| Steps stay Tagged | Run your tests, and check `testReports` in `planner.json` |
+| The plan is approved but not saved | Press **Save to repository** |
+
+### What it does not protect against
+
+The hook covers the file editing tools of Claude Code, not files written by shell
+commands. Approvals are signed with a key that only your user account can read.
+This prevents mistakes, but it does not stop a program that runs as you.
+
+### Your data
 
 Data is kept in your app data folder: `%LOCALAPPDATA%\planner` on Windows,
 `~/Library/Application Support/planner` on macOS and `~/.local/share/planner` on
@@ -117,6 +187,17 @@ somewhere safe, because it can approve plans as you.
 The app loads nothing from outside addresses. When you approve a plan, the
 server asks the Git host of the connected repository whether it is public. That
 sends only the address of the repository.
+
+## Development
+
+```sh
+pnpm install
+pnpm exec playwright install chromium webkit   # once, for the browser tests
+pnpm dev      # run it, with changes to the code shown at once
+pnpm planner  # any other command, such as: pnpm planner token list
+pnpm check    # type check, lint and tests
+pnpm format   # fix formatting and safe lint issues
+```
 
 After changing `packages/server/src/tables.ts`, run
 `pnpm --filter @planner/server migrations`.
