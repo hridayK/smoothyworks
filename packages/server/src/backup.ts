@@ -50,8 +50,9 @@ function tablesInOrder(): string[] {
   return order;
 }
 
-// Signed-in browsers belong to one computer, so they are left out.
-const TABLES = tablesInOrder().filter((name) => name !== "sessions");
+/** Signed-in browsers and folders, which belong to one computer. */
+export const LEFT_OUT = ["sessions", "repositories"];
+const TABLES = tablesInOrder().filter((name) => !LEFT_OUT.includes(name));
 
 const journalOf = async (folder: string) =>
   JSON.parse(await readFile(join(folder, "meta", "_journal.json"), "utf8")) as {

@@ -31,7 +31,6 @@ import {
 } from "./guard.ts";
 import { mcpHandler } from "./mcp.ts";
 import {
-  approveRevision,
   createPlan,
   discardDraft,
   getPlan,
@@ -49,6 +48,14 @@ import {
   renamePerson,
   renameProject,
 } from "./projects.ts";
+import {
+  acceptStep,
+  approveAndSave,
+  connectFolder,
+  describeRepository,
+  exportPlan,
+  tracePlan,
+} from "./repository.ts";
 import { sameSecret } from "./secrets.ts";
 import { createSession, SESSION_DAYS, SignInLinks } from "./signIn.ts";
 import type { Signer } from "./signing.ts";
@@ -171,6 +178,11 @@ export function createApp({ db, personId, hosts, secret, signer }: AppOptions) {
     return c.json(await createProject(db, local, name, id), 201);
   });
 
+  app.put("/api/local/projects/:id/folder", async (c) => {
+    const { folder } = await read(c, requests.folder);
+    return c.json(await connectFolder(db, local, idOf(c, "project"), folder));
+  });
+
   // agent.HOOK.1
   app.get("/api/local/may-edit", async (c) => {
     const place = requests.mayEdit.safeParse(c.req.query());
@@ -257,10 +269,25 @@ export function createApp({ db, personId, hosts, secret, signer }: AppOptions) {
   );
   app.post("/api/revisions/:id/approvals", async (c) =>
     c.json(
-      await approveRevision(db, c.get("actor"), signer, idOf(c, "revision")),
+      await approveAndSave(db, c.get("actor"), signer, idOf(c, "revision")),
       201,
     ),
   );
+
+  app.get("/api/plans/:id/repository", async (c) =>
+    c.json(await describeRepository(db, idOf(c, "plan"))),
+  );
+  app.post("/api/plans/:id/export", async (c) =>
+    c.json(await exportPlan(db, c.get("actor"), idOf(c, "plan")), 201),
+  );
+  app.get("/api/plans/:id/trace", async (c) =>
+    c.json(await tracePlan(db, idOf(c, "plan"))),
+  );
+  app.post("/api/plans/:id/accept", async (c) => {
+    const seen = await read(c, requests.accept);
+    const id = idOf(c, "plan");
+    return c.json(await acceptStep(db, c.get("actor"), signer, id, seen), 201);
+  });
 
   app.post("/api/plans/:id/threads", async (c) => {
     const { target, text } = await read(c, requests.newThread);

@@ -1,22 +1,12 @@
-import { execFile } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
-import { promisify } from "node:util";
 import { PRODUCT_NAME } from "@planner/schema/product";
+import { git } from "@planner/server/git";
 
-const run = promisify(execFile);
+export { git };
 
 /** Committed, so the project is found again in every clone. */
 export const PROJECT_FILE = `${PRODUCT_NAME}.json`;
-
-export async function git(folder: string, ...args: string[]) {
-  try {
-    const { stdout } = await run("git", ["-C", folder, ...args]);
-    return stdout.trim();
-  } catch {
-    return null;
-  }
-}
 
 /** The text of a file, or null when there is none. */
 export async function readIfThere(file: string): Promise<string | null> {

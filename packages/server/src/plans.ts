@@ -28,11 +28,12 @@ import {
   signingKeys,
   threads,
 } from "./tables.ts";
+import { isReserved } from "./trace/files.ts";
 
 const OUTDATED =
   "This plan was changed somewhere else after you opened it. Nothing was overwritten.";
 
-async function findPlan(db: Database, id: string) {
+export async function findPlan(db: Database, id: string) {
   const [plan] = await db.select().from(plans).where(eq(plans.id, id));
   if (!plan) throw notFound("plan");
   return plan;
@@ -78,6 +79,11 @@ async function writeDraft(
 }
 
 async function insertPlan(tx: Database, projectId: string, content: Plan) {
+  if (isReserved(content.feature)) {
+    throw conflict(
+      `"${content.feature}" cannot be the name of a feature, because its file in the repository would clash with another. Choose a longer name.`,
+    );
+  }
   const [plan] = await tx
     .insert(plans)
     .values({ projectId, feature: content.feature })
@@ -87,21 +93,8 @@ async function insertPlan(tx: Database, projectId: string, content: Plan) {
   return plan;
 }
 
-async function listRevisions(
-  db: Database,
-  planId: string,
-): Promise<RevisionSummary[]> {
-  const rows = await db
-    .select({
-      id: revisions.id,
-      number: revisions.number,
-      contentHash: revisions.contentHash,
-      createdAt: revisions.createdAt,
-    })
-    .from(revisions)
-    .where(eq(revisions.planId, planId))
-    .orderBy(desc(revisions.number));
-  if (rows.length === 0) return [];
+/** Every approval of a plan whose signature fits what was approved. */
+async function validApprovals(db: Database, planId: string) {
   const signed = await db
     .select({
       revisionId: approvals.revisionId,
@@ -111,6 +104,7 @@ async function listRevisions(
       signature: approvals.signature,
       publicKey: signingKeys.publicKey,
       plan: revisions.content,
+      number: revisions.number,
       contentHash: revisions.contentHash,
     })
     .from(approvals)
@@ -142,7 +136,25 @@ async function listRevisions(
       ),
     ),
   );
-  const approved = signed.filter((_, index) => valid[index]);
+  return signed.filter((_, index) => valid[index]);
+}
+
+async function listRevisions(
+  db: Database,
+  planId: string,
+): Promise<RevisionSummary[]> {
+  const rows = await db
+    .select({
+      id: revisions.id,
+      number: revisions.number,
+      contentHash: revisions.contentHash,
+      createdAt: revisions.createdAt,
+    })
+    .from(revisions)
+    .where(eq(revisions.planId, planId))
+    .orderBy(desc(revisions.number));
+  if (rows.length === 0) return [];
+  const approved = await validApprovals(db, planId);
   return rows.map((row) => ({
     ...row,
     createdAt: row.createdAt.toISOString(),
@@ -153,6 +165,27 @@ async function listRevisions(
         approvedAt: approvedAt.toISOString(),
       })),
   }));
+}
+
+// trace.EXPORT.1
+/** The newest revision that is approved, with everything that proves it. */
+export async function approvedRevision(db: Database, planId: string) {
+  const all = await validApprovals(db, planId);
+  const newest = Math.max(...all.map(({ number }) => number));
+  const mine = all.filter(({ number }) => number === newest);
+  const [first] = mine;
+  if (!first) return null;
+  return {
+    revision: first.number,
+    plan: first.plan,
+    contentHash: first.contentHash,
+    approvals: mine.map((row) => ({
+      approver: row.approverId,
+      approvedAt: row.approvedAt.toISOString(),
+      signature: row.signature,
+      publicKey: row.publicKey,
+    })),
+  };
 }
 
 /** The newest revision, and whether it counts as approved. */

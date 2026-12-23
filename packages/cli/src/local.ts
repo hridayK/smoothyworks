@@ -3,7 +3,7 @@ import { dataFolder, findRunning, type Running } from "@planner/server";
 
 /** Asks the running server, which is the only one that can use the data. */
 export async function ask<T>(
-  method: "GET" | "POST",
+  method: "GET" | "POST" | "PUT",
   path: string,
   body?: unknown,
 ): Promise<{ answer: T; running: Running }> {

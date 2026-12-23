@@ -13,6 +13,7 @@ import type { Database } from "./database.ts";
 import { listTerms, suggestTerm } from "./glossary.ts";
 import { proposeRevision, readPlan } from "./plans.ts";
 import { Problem } from "./problem.ts";
+import { tracePlan } from "./repository.ts";
 import { searchPlans } from "./search.ts";
 import { declarePatch, startPlan } from "./work.ts";
 
@@ -158,7 +159,8 @@ function serverFor(actor: Actor, { db, linkTo }: Options) {
         const open = (await listThreads(db, planId)).filter(
           (thread) => !thread.resolved,
         );
-        // Whether a step is built is not known yet. That needs the code.
+        // What the code says only counts for the plan that is approved.
+        const trace = approved ? await tracePlan(db, planId) : null;
         const state = approved ? "planned" : "not approved";
         const proposal = asProposal(plan);
         return {
@@ -170,7 +172,9 @@ function serverFor(actor: Actor, { db, linkTo }: Options) {
           stepStates: Object.fromEntries(
             plan.steps.map((step) => [
               step.id,
-              step.retired ? "retired" : state,
+              step.retired
+                ? "retired"
+                : (trace?.steps[step.id]?.state ?? state),
             ]),
           ),
         };

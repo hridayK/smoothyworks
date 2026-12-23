@@ -14,6 +14,7 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 import type { EditAnswer } from "@planner/schema";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { check } from "./check.ts";
 import { preEdit } from "./hook.ts";
 import { init } from "./init.ts";
 
@@ -202,6 +203,28 @@ test("agent.INIT.1: an existing project is used only when it is named", async ()
   await expect(init(repo, "nothing")).rejects.toThrow("no project called");
   await init(repo, "shop");
   expect(JSON.parse((await readAll())[0] ?? "")).toEqual({ project: id });
+});
+
+test("trace.EXPORT.1: init says where approved plans are saved", async () => {
+  await serve({ allowed: true, reason: "" });
+  await init(repo);
+  expect(asked.map((url) => url.pathname)).toContain(
+    `/api/local/projects/${PROJECT}/folder`,
+  );
+});
+
+test("trace.CHECK.1: the check runs without a server", async () => {
+  const said = vi.spyOn(console, "log").mockImplementation(() => {});
+  const summary = join(folder, "summary.md");
+  expect(await check(repo, { summary })).toBe(true);
+  expect(said.mock.calls.join()).toContain("nothing to check");
+  expect(await readFile(summary, "utf8")).toContain("There are no plans yet.");
+  await mkdir(join(repo, ".plans"));
+  await writeFile(join(repo, ".plans", "pay.yaml"), "nothing");
+  expect(await check(join(repo, ".plans"), {})).toBe(false);
+  await expect(check(folder, {})).rejects.toThrow("not in a Git repository");
+  expect(asked).toEqual([]);
+  said.mockRestore();
 });
 
 test("agent.INIT.1: a clone registers its project on this computer", async () => {
