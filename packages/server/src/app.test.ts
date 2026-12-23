@@ -315,9 +315,17 @@ test("auth.PERSON.1: a link signs in once, with a cookie scripts cannot read", a
   const use = () => send("POST", "/api/sign-in", { token }, {});
   const first = await use();
   expect(first.status).toBe(200);
-  for (const part of ["HttpOnly", "Secure", "SameSite=Strict", "Path=/"]) {
+  for (const part of ["HttpOnly", "SameSite=Strict", "Path=/"]) {
     expect(first.cookie).toContain(part);
   }
+  // Safari refuses a Secure cookie that comes over HTTP.
+  expect(first.cookie).not.toContain("Secure");
+  const overHttps = await app.request("https://planner.test/api/sign-in", {
+    method: "POST",
+    headers: { host: HOST, "content-type": "application/json" },
+    body: JSON.stringify({ token: await newLink() }),
+  });
+  expect(overHttps.headers.get("set-cookie")).toContain("Secure");
   const mine = first.cookie?.split(";")[0] ?? "";
   const get = (headers: Headers) =>
     send("GET", "/api/projects", undefined, headers);

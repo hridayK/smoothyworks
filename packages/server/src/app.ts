@@ -119,7 +119,8 @@ export function createApp({ db, personId, hosts, secret, signer }: AppOptions) {
     }
     setCookie(c, SESSION_COOKIE, await createSession(db, personId), {
       httpOnly: true,
-      secure: true,
+      // Safari refuses Secure cookies over HTTP, even from this computer.
+      secure: new URL(c.req.url).protocol === "https:",
       sameSite: "Strict",
       path: "/",
       maxAge: SESSION_DAYS * 24 * 60 * 60,

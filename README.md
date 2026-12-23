@@ -18,7 +18,7 @@ You need Node 26 and pnpm 12.
 
 ```sh
 pnpm install
-pnpm exec playwright install chromium   # once, for the browser tests
+pnpm exec playwright install chromium webkit   # once, for the browser tests
 pnpm start    # build the canvas, run it and print a link to sign in
 pnpm dev      # the same for development, with changes shown at once
 pnpm planner  # any other command, such as: pnpm planner token list
@@ -28,8 +28,6 @@ pnpm format   # fix formatting and safe lint issues
 
 The server only listens on your own computer. The sign-in link works once and
 keeps that browser signed in for 30 days. Run `pnpm start` again for a new link.
-Safari does not accept the sign-in cookie on a local address, so use another
-browser.
 
 Approving a plan signs it with a key in the data folder that only your user
 account can read. This prevents mistakes. It does not stop a program that runs
