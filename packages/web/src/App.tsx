@@ -4,6 +4,8 @@ import { useState } from "react";
 import example from "../../../examples/notifications.json";
 import { autoLayout } from "./canvas/layout.ts";
 import { fitOptions, PlanCanvas } from "./canvas/PlanCanvas.tsx";
+import { Outline } from "./outline/Outline.tsx";
+import type { Target } from "./target.ts";
 import { Button } from "./ui.tsx";
 
 const parsed = parsePlan(example);
@@ -19,7 +21,14 @@ export function App() {
 
 function Editor({ initial }: { initial: Plan }) {
   const [plan, setPlan] = useState(initial);
+  const [selected, setSelected] = useState<Target | null>(null);
+  const [focus, setFocus] = useState<Target | null>(null);
   const flow = useReactFlow();
+
+  function goTo(target: Target) {
+    setSelected(target);
+    setFocus({ ...target });
+  }
 
   function tidy() {
     setPlan({ ...plan, layout: autoLayout(plan) });
@@ -32,9 +41,17 @@ function Editor({ initial }: { initial: Plan }) {
         <h1 className="mr-auto truncate font-semibold">{plan.title}</h1>
         <Button onClick={tidy}>Tidy</Button>
       </header>
-      <main className="min-h-0 flex-1">
-        <PlanCanvas plan={plan} />
-      </main>
+      <div className="flex min-h-0 flex-1">
+        <Outline plan={plan} selected={selected} onSelect={goTo} />
+        <main className="min-w-0 flex-1">
+          <PlanCanvas
+            plan={plan}
+            selected={selected}
+            onSelect={setSelected}
+            focus={focus}
+          />
+        </main>
+      </div>
     </div>
   );
 }

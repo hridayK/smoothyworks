@@ -6,8 +6,10 @@ import {
   MarkerType,
   type NodeChangeset,
   ReactFlow,
+  useReactFlow,
 } from "@xyflow/react";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { isTarget, type Target } from "../target.ts";
 import { makeRoom, positionsOf } from "./layout.ts";
 import { type PlanFlowEdge, PlanLinkLine } from "./PlanLinkLine.tsx";
 import { type PlanFlowNode, PlanNodeCard } from "./PlanNodeCard.tsx";
@@ -24,10 +26,22 @@ export const fitOptions: FitViewOptions = { maxZoom: 1, padding: "8%" };
 
 type Size = { width: number; height: number };
 
-export type PlanCanvasProps = { plan: Plan };
+export type PlanCanvasProps = {
+  plan: Plan;
+  selected: Target | null;
+  onSelect: (target: Target | null) => void;
+  /** Set to a new object to bring that item to the centre. */
+  focus: Target | null;
+};
 
 // canvas.VIEW.1
-export function PlanCanvas({ plan }: PlanCanvasProps) {
+export function PlanCanvas({
+  plan,
+  selected,
+  onSelect,
+  focus,
+}: PlanCanvasProps) {
+  const flow = useReactFlow();
   const [sizes, setSizes] = useState<Record<string, Size>>({});
 
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
@@ -39,6 +53,12 @@ export function PlanCanvas({ plan }: PlanCanvasProps) {
       return next;
     });
   }, []);
+
+  const onSelectStep = useCallback(
+    (id: string) => onSelect({ kind: "step", id }),
+    [onSelect],
+  );
+  const selectedStep = selected?.kind === "step" ? selected.id : null;
 
   const saved = useMemo(() => positionsOf(plan), [plan]);
 
@@ -64,11 +84,23 @@ export function PlanCanvas({ plan }: PlanCanvasProps) {
             ),
             expanded: expanded.has(node.id),
             onToggle,
+            selectedStep,
+            onSelectStep,
           },
+          selected: isTarget(selected, "node", node.id),
           ...(measured && { measured }),
         };
       }),
-    [plan, sizes, shown, expanded, onToggle],
+    [
+      plan,
+      sizes,
+      shown,
+      expanded,
+      onToggle,
+      selected,
+      selectedStep,
+      onSelectStep,
+    ],
   );
 
   const edges = useMemo(
@@ -80,11 +112,50 @@ export function PlanCanvas({ plan }: PlanCanvasProps) {
           source: link.from,
           target: link.to,
           data: { link },
+          selected: isTarget(selected, "link", link.id),
           markerEnd,
         }),
       ),
-    [plan.links],
+    [plan.links, selected],
   );
+
+  // canvas.OUTLINE.1
+  const centred = useRef<Target | null>(null);
+  const focusedStep =
+    focus?.kind === "step"
+      ? plan.steps.find((step) => step.id === focus.id)
+      : undefined;
+  const nodeToOpen = focusedStep?.nodeId;
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new focus on the same node must open it again
+  useEffect(() => {
+    if (nodeToOpen) setExpanded((old) => new Set(old).add(nodeToOpen));
+  }, [focus, nodeToOpen]);
+
+  // Opening a node moves others, so this waits until positions settle.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: nodes restarts the wait
+  useEffect(() => {
+    if (!focus || centred.current === focus) return;
+    const timer = setTimeout(() => {
+      const id = CSS.escape(focus.id);
+      const element = document.querySelector(
+        focus.kind === "step"
+          ? `[data-step="${id}"]`
+          : `.react-flow__node[data-id="${id}"]`,
+      );
+      centred.current = focus;
+      if (!element) return;
+      const box = element.getBoundingClientRect();
+      const centre = flow.screenToFlowPosition({
+        x: box.x + box.width / 2,
+        y: box.y + box.height / 2,
+      });
+      flow.setCenter(centre.x, centre.y, {
+        zoom: Math.max(flow.getZoom(), 0.9),
+      });
+    }, 60);
+    return () => clearTimeout(timer);
+  }, [focus, nodes, flow]);
 
   function onNodesChange(changes: NodeChangeset<PlanFlowNode>) {
     const measured = changes
@@ -102,6 +173,12 @@ export function PlanCanvas({ plan }: PlanCanvasProps) {
       nodeTypes={nodeTypes}
       edgeTypes={edgeTypes}
       onNodesChange={onNodesChange}
+      onNodeClick={(_, node) => onSelect({ kind: "node", id: node.id })}
+      onEdgeClick={(_, edge) => onSelect({ kind: "link", id: edge.id })}
+      onPaneClick={() => onSelect(null)}
+      deleteKeyCode={null}
+      selectionKeyCode={null}
+      multiSelectionKeyCode={null}
       fitView
       fitViewOptions={fitOptions}
       minZoom={0.1}

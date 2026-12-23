@@ -24,9 +24,9 @@ test("canvas.VIEW.1: pan, zoom and fit to screen work", async ({ page }) => {
   const viewport = page.locator(".react-flow__viewport");
   const transform = () => viewport.evaluate((e) => e.style.transform);
   const start = await transform();
-  await page.mouse.move(150, 400);
+  await page.mouse.move(400, 400);
   await page.mouse.down();
-  await page.mouse.move(350, 500, { steps: 5 });
+  await page.mouse.move(450, 500, { steps: 5 });
   await page.mouse.up();
   const panned = await transform();
   expect(panned).not.toBe(start);
@@ -60,7 +60,7 @@ test("canvas.VIEW.2: expanding nodes shows full IDs and hides no other node", as
   }
   await expect(page.locator("[data-step]")).toHaveCount(15);
   await expect(
-    page.getByText("notifications.CHANNEL.2", { exact: true }),
+    nodes(page).getByText("notifications.CHANNEL.2", { exact: true }),
   ).toBeAttached();
 });
 

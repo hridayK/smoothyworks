@@ -8,6 +8,8 @@ export type PlanFlowNode = Node<
     steps: PlanStep[];
     expanded: boolean;
     onToggle: (nodeId: string) => void;
+    selectedStep: string | null;
+    onSelectStep: (stepId: string) => void;
   },
   "plan"
 >;
@@ -17,7 +19,7 @@ export function stepCount(count: number): string {
 }
 
 export function PlanNodeCard({ data, selected }: NodeProps<PlanFlowNode>) {
-  const { node, steps, expanded, onToggle } = data;
+  const { node, steps, expanded, onToggle, selectedStep, onSelectStep } = data;
   return (
     <div
       className={`w-80 rounded-xl border bg-white shadow-sm dark:bg-stone-900 ${
@@ -63,13 +65,27 @@ export function PlanNodeCard({ data, selected }: NodeProps<PlanFlowNode>) {
               {node.description}
             </p>
           )}
-          <ol className="space-y-3">
+          <ol className="space-y-1">
             {steps.map((step) => (
               <li key={step.id} data-step={step.id}>
-                <div className="font-mono text-xs text-stone-600 dark:text-stone-400">
-                  {step.id}
-                </div>
-                <div className="text-sm">{step.text}</div>
+                <button
+                  type="button"
+                  aria-pressed={selectedStep === step.id}
+                  className={`nodrag -mx-2 block w-[calc(100%+1rem)] rounded-md px-2 py-1 text-left ${
+                    selectedStep === step.id
+                      ? "bg-blue-100 dark:bg-blue-950"
+                      : "hover:bg-stone-100 dark:hover:bg-stone-800"
+                  }`}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    onSelectStep(step.id);
+                  }}
+                >
+                  <span className="block font-mono text-xs text-stone-600 dark:text-stone-400">
+                    {step.id}
+                  </span>
+                  <span className="block text-sm">{step.text}</span>
+                </button>
               </li>
             ))}
           </ol>
