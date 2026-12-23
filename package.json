@@ -12,7 +12,8 @@
     "check:types": "tsc --noEmit && pnpm -r run typecheck",
     "check:lint": "biome check --error-on-warnings .",
     "check:test": "vitest run",
-    "format": "biome check --write ."
+    "format": "biome check --write .",
+    "check:e2e": "playwright test"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.12",
