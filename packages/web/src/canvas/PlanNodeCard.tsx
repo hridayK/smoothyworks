@@ -28,7 +28,11 @@ export function PlanNodeCard({ data, selected }: NodeProps<PlanFlowNode>) {
           : "border-stone-300 dark:border-stone-700"
       }`}
     >
-      <Handle type="target" position={Position.Top} />
+      <Handle
+        type="target"
+        position={Position.Top}
+        className="size-3! border-2! border-white! bg-stone-500! dark:border-stone-900!"
+      />
       <div className="flex h-20 items-center gap-3 px-4">
         <NodeIcon type={node.type} />
         <div className="min-w-0 flex-1">
@@ -91,7 +95,11 @@ export function PlanNodeCard({ data, selected }: NodeProps<PlanFlowNode>) {
           </ol>
         </div>
       )}
-      <Handle type="source" position={Position.Bottom} />
+      <Handle
+        type="source"
+        position={Position.Bottom}
+        className="size-3! border-2! border-white! bg-stone-500! dark:border-stone-900!"
+      />
     </div>
   );
 }

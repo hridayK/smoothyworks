@@ -1,7 +1,7 @@
 import type { Plan } from "@planner/schema";
 import { type KeyboardEvent, useRef, useState } from "react";
 import { isTarget, type Target } from "../target.ts";
-import { searchOutline } from "./search.ts";
+import { searchOutline, searchRetired } from "./search.ts";
 
 type OutlineProps = {
   plan: Plan;
@@ -14,6 +14,7 @@ export function Outline({ plan, selected, onSelect }: OutlineProps) {
   const [query, setQuery] = useState("");
   const list = useRef<HTMLDivElement>(null);
   const groups = searchOutline(plan, query);
+  const retired = searchRetired(plan, query);
 
   const items = (): HTMLButtonElement[] =>
     Array.from(list.current?.querySelectorAll("button") ?? []);
@@ -72,7 +73,7 @@ export function Outline({ plan, selected, onSelect }: OutlineProps) {
         className="min-h-0 flex-1 overflow-y-auto px-3 pb-3 text-sm"
         onKeyDown={moveInList}
       >
-        {groups.length === 0 && (
+        {groups.length === 0 && retired.length === 0 && (
           <p className="px-2 text-stone-600 dark:text-stone-400">
             Nothing matches this search.
           </p>
@@ -106,6 +107,29 @@ export function Outline({ plan, selected, onSelect }: OutlineProps) {
             </li>
           ))}
         </ul>
+        {retired.length > 0 && (
+          <section aria-label="Retired steps" className="mt-4">
+            <h2 className="px-2 font-medium text-stone-600 dark:text-stone-400">
+              Retired
+            </h2>
+            <ul>
+              {retired.map((step) => (
+                <li key={step.id}>
+                  <button
+                    type="button"
+                    className={itemClass(isTarget(selected, "step", step.id))}
+                    onClick={() => onSelect({ kind: "step", id: step.id })}
+                  >
+                    <span className="block font-mono text-xs text-stone-600 line-through dark:text-stone-400">
+                      {step.id}
+                    </span>
+                    <span className="line-clamp-2">{step.text}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
       </div>
     </nav>
   );

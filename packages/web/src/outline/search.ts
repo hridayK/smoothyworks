@@ -6,13 +6,17 @@ export type OutlineGroup = {
   steps: PlanStep[];
 };
 
-/** Lists nodes with their active steps, keeping only what matches every word. */
-export function searchOutline(plan: Plan, query: string): OutlineGroup[] {
+function matcher(query: string) {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-  const matches = (...texts: string[]) => {
+  return (...texts: string[]) => {
     const text = texts.join(" ").toLowerCase();
     return words.every((word) => text.includes(word));
   };
+}
+
+/** Lists nodes with their active steps, keeping only what matches every word. */
+export function searchOutline(plan: Plan, query: string): OutlineGroup[] {
+  const matches = matcher(query);
   return plan.nodes
     .map((node) => ({
       node,
@@ -25,4 +29,12 @@ export function searchOutline(plan: Plan, query: string): OutlineGroup[] {
       ),
     }))
     .filter((group) => group.nodeMatches || group.steps.length > 0);
+}
+
+/** Lists retired steps, including those whose node was deleted. */
+export function searchRetired(plan: Plan, query: string): PlanStep[] {
+  const matches = matcher(query);
+  return plan.steps.filter(
+    (step) => step.retired && matches(step.id, step.text),
+  );
 }

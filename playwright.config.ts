@@ -13,6 +13,7 @@ export default defineConfig({
   use: {
     ...devices["Desktop Chrome"],
     baseURL: url,
+    actionTimeout: 5000,
     ...(executablePath && { launchOptions: { executablePath } }),
   },
   webServer: {

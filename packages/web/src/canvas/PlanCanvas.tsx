@@ -2,6 +2,7 @@ import type { Plan } from "@planner/schema";
 import {
   Background,
   Controls,
+  type EdgeChangeset,
   type FitViewOptions,
   MarkerType,
   type NodeChangeset,
@@ -10,7 +11,7 @@ import {
 } from "@xyflow/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { isTarget, type Target } from "../target.ts";
-import { makeRoom, positionsOf } from "./layout.ts";
+import { makeRoom, type Point, positionsOf } from "./layout.ts";
 import { type PlanFlowEdge, PlanLinkLine } from "./PlanLinkLine.tsx";
 import { type PlanFlowNode, PlanNodeCard } from "./PlanNodeCard.tsx";
 
@@ -32,6 +33,9 @@ export type PlanCanvasProps = {
   onSelect: (target: Target | null) => void;
   /** Set to a new object to bring that item to the centre. */
   focus: Target | null;
+  onMove: (nodeId: string, to: Point) => void;
+  onConnect: (from: string, to: string) => void;
+  canConnect: (from: string, to: string) => boolean;
 };
 
 // canvas.VIEW.1
@@ -40,10 +44,14 @@ export function PlanCanvas({
   selected,
   onSelect,
   focus,
+  onMove,
+  onConnect,
+  canConnect,
 }: PlanCanvasProps) {
   const flow = useReactFlow();
   const [sizes, setSizes] = useState<Record<string, Size>>({});
 
+  const [drag, setDrag] = useState<{ id: string; at: Point } | null>(null);
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
 
   const onToggle = useCallback((nodeId: string) => {
@@ -56,6 +64,10 @@ export function PlanCanvas({
 
   const onSelectStep = useCallback(
     (id: string) => onSelect({ kind: "step", id }),
+    [onSelect],
+  );
+  const onSelectLink = useCallback(
+    (id: string) => onSelect({ kind: "link", id }),
     [onSelect],
   );
   const selectedStep = selected?.kind === "step" ? selected.id : null;
@@ -76,7 +88,10 @@ export function PlanCanvas({
         return {
           id: node.id,
           type: "plan",
-          position: shown[node.id] ?? { x: 0, y: 0 },
+          position: (drag?.id === node.id ? drag.at : shown[node.id]) ?? {
+            x: 0,
+            y: 0,
+          },
           data: {
             node,
             steps: plan.steps.filter(
@@ -95,6 +110,7 @@ export function PlanCanvas({
       plan,
       sizes,
       shown,
+      drag,
       expanded,
       onToggle,
       selected,
@@ -111,12 +127,12 @@ export function PlanCanvas({
           type: "plan",
           source: link.from,
           target: link.to,
-          data: { link },
+          data: { link, onSelectLink },
           selected: isTarget(selected, "link", link.id),
           markerEnd,
         }),
       ),
-    [plan.links, selected],
+    [plan.links, selected, onSelectLink],
   );
 
   // canvas.OUTLINE.1
@@ -164,6 +180,20 @@ export function PlanCanvas({
     if (measured.length > 0) {
       setSizes((old) => ({ ...old, ...Object.fromEntries(measured) }));
     }
+    for (const change of changes.getByType("select")) {
+      if (change.selected) onSelect({ kind: "node", id: change.id });
+    }
+    // A drag is shown at once but saved as one edit, when it ends.
+    for (const { id, position, dragging } of changes.getByType("position")) {
+      if (dragging) {
+        if (position) setDrag({ id, at: position });
+        continue;
+      }
+      const end = position ?? (drag?.id === id ? drag.at : undefined);
+      const start = shown[id];
+      if (end && (end.x !== start?.x || end.y !== start.y)) onMove(id, end);
+      setDrag(null);
+    }
   }
 
   return (
@@ -173,9 +203,17 @@ export function PlanCanvas({
       nodeTypes={nodeTypes}
       edgeTypes={edgeTypes}
       onNodesChange={onNodesChange}
+      onEdgesChange={(changes: EdgeChangeset<PlanFlowEdge>) => {
+        for (const change of changes.getByType("select")) {
+          if (change.selected) onSelect({ kind: "link", id: change.id });
+        }
+      }}
+      onConnect={({ source, target }) => onConnect(source, target)}
+      isValidConnection={({ source, target }) => canConnect(source, target)}
       onNodeClick={(_, node) => onSelect({ kind: "node", id: node.id })}
       onEdgeClick={(_, edge) => onSelect({ kind: "link", id: edge.id })}
       onPaneClick={() => onSelect(null)}
+      elevateNodesOnSelect={false}
       deleteKeyCode={null}
       selectionKeyCode={null}
       multiSelectionKeyCode={null}

@@ -7,12 +7,16 @@ import {
   getBezierPath,
 } from "@xyflow/react";
 
-export type PlanFlowEdge = Edge<{ link: PlanLink }, "plan">;
+export type PlanFlowEdge = Edge<
+  { link: PlanLink; onSelectLink: (linkId: string) => void },
+  "plan"
+>;
 
 export function PlanLinkLine(props: EdgeProps<PlanFlowEdge>) {
   const { data, markerEnd, selected } = props;
   const [path, labelX, labelY] = getBezierPath(props);
   const label = data?.link.label;
+  const onSelectLink = data?.onSelectLink;
   return (
     <>
       <BaseEdge
@@ -26,14 +30,18 @@ export function PlanLinkLine(props: EdgeProps<PlanFlowEdge>) {
       />
       {label && (
         <EdgeLabelRenderer>
-          <div
-            className="nodrag nopan absolute max-w-56 rounded-md bg-stone-50 px-2 py-0.5 text-center text-sm text-stone-700 dark:bg-stone-950 dark:text-stone-300"
+          <button
+            type="button"
+            onClick={() => onSelectLink?.(props.id)}
+            className="nodrag nopan pointer-events-auto absolute max-w-56 rounded-md bg-stone-50 px-2 py-0.5 text-center text-sm text-stone-700 dark:bg-stone-950 dark:text-stone-300"
             style={{
+              // The canvas lifts a selected line, so its label goes above it.
+              ...(selected && { zIndex: 1001 }),
               transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)`,
             }}
           >
             {label}
-          </div>
+          </button>
         </EdgeLabelRenderer>
       )}
     </>
