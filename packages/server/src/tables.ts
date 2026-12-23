@@ -1,7 +1,9 @@
 import type { Plan } from "@planner/schema";
+import { sql } from "drizzle-orm";
 import {
   bigserial,
   boolean,
+  check,
   index,
   integer,
   json,
@@ -156,6 +158,36 @@ export const auditEvents = pgTable(
     createdAt: createdAt(),
   },
   (table) => [index().on(table.projectId, table.position)],
+);
+
+// mcp.TOOLS.1
+/**
+ * What is being worked on in each branch: a plan, or a patch too small for
+ * one. A patch counts only while the branch is still at its commit.
+ */
+export const work = pgTable(
+  "work",
+  {
+    id: id(),
+    position: bigserial({ mode: "number" }).notNull(),
+    projectId: uuid()
+      .notNull()
+      .references(() => projects.id),
+    branch: text().notNull(),
+    planId: uuid().references(() => plans.id),
+    commit: text(),
+    reason: text(),
+    actorKind: actorKind(),
+    actorId: uuid().notNull(),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    index().on(table.projectId, table.branch, table.position),
+    check(
+      "work_plan_or_patch",
+      sql`(${table.planId} IS NULL) = (${table.commit} IS NOT NULL AND ${table.reason} IS NOT NULL)`,
+    ),
+  ],
 );
 
 // glossary.TERM.1

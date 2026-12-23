@@ -32,13 +32,12 @@ const linkSchema = z.strictObject({
   label: z.string(),
 });
 
+export const stepIdSchema = z
+  .string()
+  .regex(STEP_ID_PATTERN, 'A step ID must look like "notifications.ACCESS.1".');
+
 const stepSchema = z.strictObject({
-  id: z
-    .string()
-    .regex(
-      STEP_ID_PATTERN,
-      'A step ID must look like "notifications.ACCESS.1".',
-    ),
+  id: stepIdSchema,
   nodeId: z.string().nullable(),
   text: z.string(),
   retired: z.boolean(),
@@ -51,7 +50,7 @@ const decisionSchema = z.strictObject({
   rejected: z.array(z.strictObject({ option: z.string(), why: z.string() })),
 });
 
-const planShape = z.strictObject({
+export const planShape = z.strictObject({
   schemaVersion: z.literal(1),
   project: id,
   feature: z

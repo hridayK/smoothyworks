@@ -1,10 +1,10 @@
 import { PRODUCT_NAME } from "@planner/schema";
-import type { MiddlewareHandler } from "hono";
+import type { Context, MiddlewareHandler } from "hono";
 import { getCookie } from "hono/cookie";
 import { findAgent } from "./agentTokens.ts";
 import type { Actor } from "./audit.ts";
 import type { Database } from "./database.ts";
-import { forbidden } from "./problem.ts";
+import { forbidden, Problem } from "./problem.ts";
 import { findSession, signedOut } from "./signIn.ts";
 
 export type Env = { Variables: { actor: Actor } };
@@ -35,10 +35,24 @@ export function onlyLocal(hosts: () => readonly string[]): MiddlewareHandler {
   };
 }
 
+const bearerOf = (c: Context) =>
+  c.req.header("authorization")?.match(/^Bearer (.+)$/i)?.[1];
+
+/** The agent whose token came with a request. A cookie does not count. */
+export async function agentOf(db: Database, c: Context): Promise<Actor> {
+  const token = bearerOf(c);
+  const agent = token ? await findAgent(db, token) : null;
+  if (agent) return agent;
+  throw new Problem(401, {
+    code: "signed-out",
+    message: `This needs an agent token. Make one with "${PRODUCT_NAME} token create" and keep it in ${PRODUCT_NAME.toUpperCase()}_TOKEN.`,
+  });
+}
+
 /** Finds out who is calling. A caller that is nobody gets no further. */
 export function authenticate(db: Database): MiddlewareHandler<Env> {
   return async (c, next) => {
-    const bearer = c.req.header("authorization")?.match(/^Bearer (.+)$/i)?.[1];
+    const bearer = bearerOf(c);
     const cookie = getCookie(c, SESSION_COOKIE);
     let actor: Actor | null = null;
     // A request with a token is from an agent, even if it also has a cookie.

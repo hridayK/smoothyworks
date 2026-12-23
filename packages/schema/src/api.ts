@@ -30,6 +30,11 @@ export const requests = {
   newThread: z.strictObject({ target: targetSchema, text: words }),
   newComment: z.strictObject({ text: words }),
   resolve: z.strictObject({ resolved: z.boolean() }),
+  mayEdit: z.strictObject({
+    projectId: z.uuid(),
+    branch: words,
+    commit: words,
+  }),
   signIn: z.strictObject({ token: z.string() }),
   newTerm: termSchema,
   editTerm: z.strictObject({ version, entry: termSchema }),
@@ -97,6 +102,9 @@ export type RevisionView = {
   contentHash: string;
   plan: Plan;
 };
+
+/** Whether code may be edited now, and why. */
+export type EditAnswer = { allowed: boolean; reason: string };
 
 /** The body of every failed request. */
 export type ApiProblem = {

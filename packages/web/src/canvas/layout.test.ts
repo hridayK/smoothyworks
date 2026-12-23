@@ -64,3 +64,28 @@ test("canvas.VIEW.3: links in a circle do not break the layout", () => {
   plan.links.push({ id: "self", from: "n1", to: "n1", label: "" });
   expect(overlapping(positionsOf(plan))).toEqual([]);
 });
+
+test("mcp.TOOLS.1: nodes an agent adds do not cover the ones already placed", () => {
+  const node = (id: string) => ({
+    id,
+    type: "other" as const,
+    title: id,
+    description: "",
+  });
+  const plan = {
+    schemaVersion: 1 as const,
+    project: "p",
+    feature: "f",
+    title: "",
+    summary: "",
+    nodes: ["a", "b", "c"].map(node),
+    links: [{ id: "l", from: "b", to: "c", label: "" }],
+    steps: [],
+    decisions: [],
+    layout: { a: { x: 0, y: 0 } },
+  };
+  const { a, b, c } = positionsOf(plan);
+  expect(a).toEqual({ x: 0, y: 0 });
+  expect(b?.y).toBeGreaterThan(NODE_HEIGHT);
+  expect(c?.y).toBeGreaterThan((b?.y ?? 0) + NODE_HEIGHT);
+});

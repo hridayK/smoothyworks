@@ -13,3 +13,4 @@ export {
   type Thread,
 } from "./planFile.ts";
 export { PRODUCT_NAME } from "./product.ts";
+export * from "./proposal.ts";

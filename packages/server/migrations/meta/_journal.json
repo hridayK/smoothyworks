@@ -36,6 +36,13 @@
       "when": 1798025877476,
       "tag": "0004_signed_approvals",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798032704496,
+      "tag": "0005_agent_work",
+      "breakpoints": true
     }
   ]
 }

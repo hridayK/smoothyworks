@@ -18,12 +18,14 @@ import {
   updateTerm,
 } from "./glossary.ts";
 import {
+  agentOf,
   agentsOnlyRead,
   authenticate,
   type Env,
   onlyLocal,
   SESSION_COOKIE,
 } from "./guard.ts";
+import { mcpHandler } from "./mcp.ts";
 import {
   approveRevision,
   createPlan,
@@ -46,6 +48,7 @@ import {
 import { sameSecret } from "./secrets.ts";
 import { createSession, SESSION_DAYS, SignInLinks } from "./signIn.ts";
 import type { Signer } from "./signing.ts";
+import { mayEdit } from "./work.ts";
 
 async function read<T>(c: Context, schema: z.ZodType<T>): Promise<T> {
   let body: unknown;
@@ -153,6 +156,21 @@ export function createApp({ db, personId, hosts, secret, signer }: AppOptions) {
   app.post("/api/local/tokens/:id/revoke", async (c) =>
     c.json(await revokeAgentToken(db, local, idOf(c, "active token"))),
   );
+
+  // agent.HOOK.1
+  app.get("/api/local/may-edit", async (c) => {
+    const place = requests.mayEdit.safeParse(c.req.query());
+    if (!place.success) throw notFound("branch");
+    const { commit, ...rest } = place.data;
+    return c.json(await mayEdit(db, rest, commit));
+  });
+
+  // mcp.TOOLS.1
+  const mcp = mcpHandler({
+    db,
+    linkTo: (planId) => `http://${hosts()[0]}/plans/${planId}`,
+  });
+  app.all("/mcp", async (c) => mcp(c.req.raw, await agentOf(db, c)));
 
   // Everything below needs someone who is signed in.
   app.use("/api/*", authenticate(db), agentsOnlyRead);
