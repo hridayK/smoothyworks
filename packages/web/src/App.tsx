@@ -29,8 +29,11 @@ function SignedIn({ path }: { path: string }) {
 
 function PlanPage({ id }: { id: string }) {
   const [loads, setLoads] = useState(0);
+  // Each visit asks for itself. A slow answer to an earlier visit can be from
+  // before the last edit.
+  const [visit] = useState(() => crypto.randomUUID());
   const { data, error, refetch } = useQuery({
-    queryKey: ["plan", id],
+    queryKey: ["plan", id, visit],
     queryFn: async () => {
       await leftBehind(id);
       return api.plan(id);
