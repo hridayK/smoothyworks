@@ -34,20 +34,17 @@ To look around first, create a project, press **Import** and choose
 
 ### 2. Connect your repository
 
-In a second terminal, make a token for Claude Code. It is shown only once.
-
-```sh
-pnpm planner token create "Claude Code"
-```
-
-Save it as an environment variable:
+On the start page, go to **Agent tokens** and press **Create token**. The token is
+shown only once, in a command that saves it as an environment variable:
 
 ```sh
 setx PLANNER_TOKEN "<the token>"      # Windows
 export PLANNER_TOKEN="<the token>"    # macOS and Linux, in your shell profile
 ```
 
-Then connect the repository you want to build in:
+To make it in a terminal instead, run `pnpm planner token create "Claude Code"`.
+
+Then connect the repository you want to build in, from a second terminal:
 
 ```sh
 pnpm planner init ../my-repository    # safe to run again

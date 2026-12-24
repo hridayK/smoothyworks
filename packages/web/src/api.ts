@@ -1,4 +1,5 @@
 import type {
+  AgentToken,
   ApiProblem,
   ApprovalAnswer,
   AuditEvent,
@@ -61,6 +62,10 @@ type Created = { id: string };
 export const api = {
   signIn: (token: string) => send("POST", "/sign-in", { token }),
   person: () => send<Person>("GET", "/person"),
+  tokens: () => send<AgentToken[]>("GET", "/tokens"),
+  createToken: (name: string) =>
+    send<{ token: string }>("POST", "/tokens", { name }),
+  revokeToken: (id: string) => send("DELETE", `/tokens/${id}`),
   projects: () => send<ProjectSummary[]>("GET", "/projects"),
   createProject: (name: string) => send<Created>("POST", "/projects", { name }),
   renameProject: (id: string, name: string) =>

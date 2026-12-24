@@ -210,6 +210,21 @@ export function createApp({ db, personId, hosts, secret, signer }: AppOptions) {
     return c.json(await renamePerson(db, c.get("actor"), name));
   });
 
+  // auth.AGENT.3
+  app.get("/api/tokens", async (c) => {
+    if (c.get("actor").kind !== "person") {
+      throw forbidden("Only a person can see the tokens.");
+    }
+    return c.json(await listAgentTokens(db));
+  });
+  app.post("/api/tokens", async (c) => {
+    const { name } = await read(c, requests.name);
+    return c.json(await createAgentToken(db, c.get("actor"), name), 201);
+  });
+  app.delete("/api/tokens/:id", async (c) =>
+    c.json(await revokeAgentToken(db, c.get("actor"), idOf(c, "active token"))),
+  );
+
   app.get("/api/projects", async (c) => c.json(await listProjects(db)));
   app.post("/api/projects", async (c) => {
     const { name } = await read(c, requests.name);
