@@ -3,10 +3,8 @@ import {
   type PlanFile,
   type PlanSummary,
   type ProjectSummary,
-  parsePlanFile,
 } from "@planner/schema";
 import { type ChangeEvent, type FormEvent, useRef, useState } from "react";
-import example from "../../../../examples/notifications.json";
 import { ApiError, api } from "../api.ts";
 import { readFile } from "../planFiles.ts";
 import { goTo, planPath } from "../route.ts";
@@ -18,6 +16,7 @@ type ProjectProps = {
   onProblem: (message: string) => void;
 };
 
+// canvas.HOME.1
 export function Project({ project, attempt, onProblem }: ProjectProps) {
   const [open, setOpen] = useState<"rename" | "plan" | null>(null);
   const picker = useRef<HTMLInputElement>(null);
@@ -51,11 +50,6 @@ export function Project({ project, attempt, onProblem }: ProjectProps) {
     onProblem(
       `${chosen.name} was not imported. ${place}${first?.message}${more}`,
     );
-  }
-
-  function addExample() {
-    const parsed = parsePlanFile(example);
-    if (parsed.ok) add(parsed.file);
   }
 
   // plan.REMOVE.1
@@ -105,12 +99,7 @@ export function Project({ project, attempt, onProblem }: ProjectProps) {
       )}
       {open === "plan" && <NewPlan projectId={project.id} attempt={attempt} />}
       {shown.length === 0 ? (
-        <div className="flex items-center gap-3 text-sm text-muted">
-          <p>No plans yet.</p>
-          <Button className="text-ink" onClick={addExample}>
-            Add the example
-          </Button>
-        </div>
+        <p className="text-sm text-muted">No plans yet.</p>
       ) : (
         <ul className="divide-y divide-line rounded-lg border border-line bg-surface">
           {shown.map((plan) => (

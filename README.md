@@ -29,7 +29,8 @@ Open the link it prints. The link works once and keeps that browser signed in
 for 30 days. Run `pnpm start` again for a new link. The server can only be
 reached from your own computer.
 
-To look around first, create a project and choose **Add the example**.
+To look around first, create a project, press **Import** and choose
+`examples/notifications.json` from this repository.
 
 ### 2. Connect your repository
 

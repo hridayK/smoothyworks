@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { newProject, shown } from "./helpers.ts";
 
-test("plan.REMOVE.1: the example is deleted, or archived and restored after approval", async ({
+test("plan.REMOVE.1, canvas.HOME.1: the example is deleted, or archived and restored after approval", async ({
   page,
 }) => {
   const name = `Remove ${Date.now()}`;
@@ -11,7 +11,9 @@ test("plan.REMOVE.1: the example is deleted, or archived and restored after appr
   const button = (label: string) =>
     project.getByRole("button", { name: `${label} Notification system` });
   const addExample = async () => {
-    await project.getByRole("button", { name: "Add the example" }).click();
+    await project
+      .getByLabel("Plan file")
+      .setInputFiles("examples/notifications.json");
     await shown(page, 4);
   };
   let answer = false;
@@ -24,6 +26,9 @@ test("plan.REMOVE.1: the example is deleted, or archived and restored after appr
   answer = true;
   await button("Delete").click();
   await expect(project.getByText("No plans yet.")).toBeVisible();
+  await expect(project.getByRole("button", { name: /example/i })).toHaveCount(
+    0,
+  );
 
   await addExample();
   await page.getByRole("button", { name: "Submit" }).click();
