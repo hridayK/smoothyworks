@@ -71,6 +71,10 @@ do not wait or check again on your own.
 
 ## 5. When the person answers
 
+The person can ask for changes in the chat, in comments on the plan, or both. A
+request in the chat is enough to send a new revision. Do not ask them to repeat
+it in the planner. Only approving has to happen there.
+
 1. Call `get_plan`, and `list_comments` if any are open.
 2. If the plan must change, call `propose_revision` with the changes, based on
    the newest revision. Then answer every open comment with `reply_comment`:
