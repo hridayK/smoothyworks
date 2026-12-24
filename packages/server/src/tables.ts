@@ -107,7 +107,9 @@ export const threads = pgTable(
     planId: uuid()
       .notNull()
       .references(() => plans.id),
-    targetKind: text({ enum: ["node", "link", "step"] }).notNull(),
+    targetKind: text({
+      enum: ["node", "link", "step", "revision"],
+    }).notNull(),
     targetId: text().notNull(),
     resolved: boolean().notNull().default(false),
     position: bigserial({ mode: "number" }).notNull(),

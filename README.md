@@ -80,6 +80,8 @@ the code must do. Each step has an ID, such as `orders.EMAIL.1`.
 - **To change it yourself**, edit it on the canvas, then press **Submit**.
 - **To ask for a change**, select a box, line or step and write a comment. Then
   tell Claude Code to read your comments. Reload the page to see its new version.
+- **To ask for a change to the whole plan**, press **Request changes**. The plan
+  cannot be approved until there is a new version or you withdraw the request.
 - **To see what changed** between two versions, press **Compare**.
 - **To remove a plan**, press the back arrow to see all plans, then press
   **Delete**. A plan that was approved before can only be archived, and you can

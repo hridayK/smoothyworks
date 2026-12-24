@@ -85,3 +85,35 @@ test("approve.DIFF.1: comparing marks what was added, removed and changed", asyn
   await button(page, "Compare").click();
   await expect(node("channels")).toHaveCount(0);
 });
+
+test("approve.REQUEST.1: changes are requested, withdrawn and answered with a new revision", async ({
+  page,
+}) => {
+  await open(page);
+  await button(page, "Submit").click();
+  const ask = async (text: string) => {
+    await button(page, "Request changes").click();
+    await page.getByLabel("What should change in revision 1?").fill(text);
+    await button(page, "Send request").click();
+  };
+  await ask("Use email only.");
+  await expect(page.getByText("Revision 1, changes requested")).toBeVisible();
+  const banner = page.getByRole("region", { name: "Changes requested" });
+  await expect(banner).toContainText("Use email only.");
+  await expect(button(page, "Approve")).toHaveCount(0);
+
+  await banner.getByRole("button", { name: "Withdraw" }).click();
+  await expect(button(page, "Approve")).toBeVisible();
+  await ask("Use push only.");
+  await expect(banner).toContainText("Use push only.");
+
+  await button(page, "Add node").click();
+  await button(page, "Submit").click();
+  await expect(page.getByText("Revision 2, not approved")).toBeVisible();
+  await expect(banner).toHaveCount(0);
+  await expect(button(page, "Approve")).toBeVisible();
+  await page.locator(".react-flow__pane").click({ position: { x: 5, y: 300 } });
+  await expect(
+    page.getByRole("region", { name: "Requested changes" }),
+  ).toContainText("Use push only.");
+});

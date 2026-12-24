@@ -4,6 +4,7 @@ import {
   FEATURE_PATTERN,
   PRODUCT_NAME,
   proposalShape,
+  requestedChanges,
   termSchema,
 } from "@planner/schema";
 import { z } from "zod";
@@ -11,7 +12,7 @@ import type { Actor } from "./audit.ts";
 import { listThreads, replyToThread } from "./comments.ts";
 import type { Database } from "./database.ts";
 import { listTerms, suggestTerm } from "./glossary.ts";
-import { proposeRevision, readPlan } from "./plans.ts";
+import { getPlan, proposeRevision, readPlan } from "./plans.ts";
 import { Problem } from "./problem.ts";
 import { tracePlan } from "./repository.ts";
 import { searchPlans } from "./search.ts";
@@ -149,13 +150,16 @@ function serverFor(actor: Actor, { db, linkTo }: Options) {
     "get_plan",
     {
       description:
-        "Read the newest revision of a plan, whether it is approved, and the state of its steps.",
+        "Read the newest revision of a plan, whether it is approved or a person asked for changes, and the state of its steps.",
       inputSchema: z.strictObject({ planId }),
       annotations: reads,
     },
     ({ planId }) =>
       answer(async () => {
-        const { plan, approved, ...about } = await readPlan(db, planId);
+        const { plan, approved, revisionId, ...about } = await readPlan(
+          db,
+          planId,
+        );
         const open = (await listThreads(db, planId)).filter(
           (thread) => !thread.resolved,
         );
@@ -166,6 +170,9 @@ function serverFor(actor: Actor, { db, linkTo }: Options) {
         return {
           ...about,
           approved,
+          // approve.REQUEST.1
+          changesRequested:
+            requestedChanges(open, revisionId ?? "")?.comments[0]?.text ?? null,
           openComments: open.length,
           link: linkTo(planId),
           plan: proposal,
@@ -195,10 +202,14 @@ function serverFor(actor: Actor, { db, linkTo }: Options) {
     ({ planId, includeResolved }) =>
       answer(async () => {
         const { plan } = await readPlan(db, planId);
+        const { revisions } = await getPlan(db, planId);
         const names = {
           node: new Map(plan.nodes.map(({ id, title }) => [id, title])),
           link: new Map(plan.links.map(({ id, label }) => [id, label])),
           step: new Map(plan.steps.map(({ id, text }) => [id, text])),
+          revision: new Map(
+            revisions.map(({ id, number }) => [id, `Revision ${number}`]),
+          ),
         };
         const threads = await listThreads(db, planId);
         return {

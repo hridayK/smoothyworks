@@ -1,6 +1,11 @@
-import { type EditAnswer, PRODUCT_NAME } from "@planner/schema";
+import {
+  type EditAnswer,
+  PRODUCT_NAME,
+  requestedChanges,
+} from "@planner/schema";
 import { and, desc, eq } from "drizzle-orm";
 import { type Actor, change } from "./audit.ts";
+import { listThreads } from "./comments.ts";
 import type { Database } from "./database.ts";
 import { createPlan, latest } from "./plans.ts";
 import { getProject } from "./projects.ts";
@@ -135,6 +140,14 @@ export async function mayEdit(
       allowed: true,
       reason: `${plan} is approved at revision ${revision?.number}.`,
     };
+  }
+  const request =
+    revision &&
+    requestedChanges(await listThreads(db, current.planId), revision.id);
+  if (request) {
+    return no(
+      `The person asked for changes to revision ${revision.number} of ${plan}. Read them with list_comments, send a new revision, answer with reply_comment, share the link and stop.`,
+    );
   }
   return no(
     revision

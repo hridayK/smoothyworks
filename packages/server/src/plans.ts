@@ -10,6 +10,7 @@ import {
   proposalErrors,
   type RevisionSummary,
   type RevisionView,
+  requestedChanges,
   verifyApproval,
 } from "@planner/schema";
 import { and, asc, desc, eq } from "drizzle-orm";
@@ -482,6 +483,7 @@ export async function readPlan(db: Database, planId: string) {
     projectId,
     feature,
     revision: newest?.number ?? 0,
+    revisionId: newest?.id,
     approved,
     unsubmittedEdits:
       newest !== undefined &&
@@ -530,6 +532,11 @@ export function approveRevision(
     if (newest?.id !== revisionId) {
       throw conflict(
         `Revision ${revision.number} is no longer the newest one.`,
+      );
+    }
+    if (requestedChanges(await listThreads(tx, plan.id), revisionId)) {
+      throw conflict(
+        "You asked for changes to this revision. Withdraw that request before you approve it.",
       );
     }
     const approvedAt = new Date();

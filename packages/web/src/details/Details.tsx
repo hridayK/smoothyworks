@@ -3,10 +3,15 @@ import {
   type NodeType,
   type Plan,
   type PlanTrace,
+  type RevisionSummary,
   type Thread,
 } from "@planner/schema";
 import { NODE_KINDS } from "../canvas/nodeKinds.tsx";
-import { type CommentActions, Comments } from "../comments/Comments.tsx";
+import {
+  type CommentActions,
+  Comments,
+  Requests,
+} from "../comments/Comments.tsx";
 import {
   addLink,
   canConnect,
@@ -29,6 +34,7 @@ type DetailsProps = {
   onSelect: (target: Target | null) => void;
   onEdit: (change: (plan: Plan) => Plan) => void;
   threads: Thread[];
+  revisions: RevisionSummary[];
   comments: CommentActions;
   trace: PlanTrace | undefined;
   onAccept: (stepId: string, fingerprints: string[]) => void;
@@ -44,6 +50,13 @@ export function Details(props: DetailsProps) {
       key={selected ? `${selected.kind}:${selected.id}` : "plan"}
     >
       <Content {...props} />
+      {!selected && (
+        <Requests
+          revisions={props.revisions}
+          threads={props.threads}
+          actions={props.comments}
+        />
+      )}
       {selected && (
         <Comments
           target={selected}

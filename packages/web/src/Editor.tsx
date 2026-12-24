@@ -1,8 +1,9 @@
-import type {
-  GlossaryTerm,
-  PlanView,
-  RevisionSummary,
-  TermSuggestion,
+import {
+  type GlossaryTerm,
+  type PlanView,
+  type RevisionSummary,
+  requestedChanges,
+  type TermSuggestion,
 } from "@planner/schema";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useReactFlow } from "@xyflow/react";
@@ -10,6 +11,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { ApiError, api, messageOf } from "./api.ts";
 import { autoLayout, NODE_HEIGHT, NODE_WIDTH } from "./canvas/layout.ts";
 import { fitOptions, PlanCanvas } from "./canvas/PlanCanvas.tsx";
+import { Write } from "./comments/Comments.tsx";
 import { Compare } from "./compare/Compare.tsx";
 import { Details } from "./details/Details.tsx";
 import {
@@ -53,10 +55,13 @@ const SAVE_LABEL: Record<SaveStatus, string> = {
   conflict: "Not saved",
 };
 
-function revisionLabel({ revisions, changed }: PlanView): string {
+function revisionLabel({ revisions, changed, threads }: PlanView): string {
   const [newest] = revisions;
   if (!newest) return "Not submitted yet";
   if (changed) return `Edited since revision ${newest.number}`;
+  if (requestedChanges(threads, newest.id)) {
+    return `Revision ${newest.number}, changes requested`;
+  }
   const by = newest.approvals.map(({ approver }) => approver).join(", ");
   return `Revision ${newest.number}, ${by ? `approved by ${by}` : "not approved"}`;
 }
@@ -64,6 +69,11 @@ function revisionLabel({ revisions, changed }: PlanView): string {
 export function Editor({ view, onReload }: EditorProps) {
   const { id: planId, threads } = view;
   const [newest] = view.revisions;
+  const request =
+    !view.changed && newest && requestedChanges(threads, newest.id);
+  const canApprove =
+    !view.changed && newest?.approvals.length === 0 && !request;
+  const [requesting, setRequesting] = useState(false);
   // Only the first draft is used. Later ones would undo what is typed here.
   const history = useHistory(view.draft.plan);
   const { present: plan, edit, undo, redo } = history;
@@ -314,7 +324,15 @@ export function Editor({ view, onReload }: EditorProps) {
           <Button onClick={discard}>Discard edits</Button>
         )}
         {(view.changed || !newest) && <Button onClick={submit}>Submit</Button>}
-        {!view.changed && newest?.approvals.length === 0 && (
+        {canApprove && (
+          <Button
+            aria-expanded={requesting}
+            onClick={() => setRequesting(!requesting)}
+          >
+            Request changes
+          </Button>
+        )}
+        {canApprove && (
           <Button
             onClick={() => approve(newest)}
             disabled={saving !== "saved" || approving}
@@ -341,6 +359,43 @@ export function Editor({ view, onReload }: EditorProps) {
         <Alert message={problem}>
           <Button onClick={() => setProblem(null)}>Dismiss</Button>
         </Alert>
+      )}
+      {canApprove && requesting && (
+        <section
+          aria-label="Request changes"
+          className="space-y-2 border-b border-line bg-surface px-4 py-3"
+        >
+          <Write
+            label={`What should change in revision ${newest.number}?`}
+            action="Send request"
+            onSend={async (text) => {
+              const target = { kind: "revision", id: newest.id } as const;
+              const sent = await attempt(() =>
+                api.comment(planId, target, text),
+              );
+              if (sent) setRequesting(false);
+              return sent;
+            }}
+          />
+        </section>
+      )}
+      {request && (
+        <section
+          aria-label="Changes requested"
+          className="flex items-center gap-4 border-b border-line bg-changed px-4 py-2 text-sm text-on-changed"
+        >
+          <p className="mr-auto line-clamp-3 whitespace-pre-wrap">
+            <span className="font-semibold">You asked for changes:</span>{" "}
+            {request.comments[0]?.text}
+          </p>
+          <p className="shrink-0">Now ask Claude Code to check the plan.</p>
+          <Button
+            className="shrink-0 text-ink"
+            onClick={() => attempt(() => api.resolve(request.id, true))}
+          >
+            Withdraw
+          </Button>
+        </section>
       )}
       {comparing ? (
         <GlossaryProvider terms={terms}>
@@ -411,6 +466,7 @@ export function Editor({ view, onReload }: EditorProps) {
                   onSelect={setSelected}
                   onEdit={edit}
                   threads={threads}
+                  revisions={view.revisions}
                   trace={trace}
                   onAccept={(step, seen) =>
                     attempt(() => api.acceptStep(planId, step, seen))

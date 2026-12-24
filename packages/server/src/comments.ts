@@ -1,11 +1,18 @@
-import type { Target, Thread } from "@planner/schema";
-import { asc, eq, inArray } from "drizzle-orm";
+import { requestedChanges, type Target, type Thread } from "@planner/schema";
+import { asc, desc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { type Actor, change } from "./audit.ts";
 import type { Database } from "./database.ts";
-import { notFound } from "./problem.ts";
+import { conflict, notFound } from "./problem.ts";
 import { findPlan } from "./removal.ts";
-import { agentTokens, comments, people, threads } from "./tables.ts";
+import {
+  agentTokens,
+  approvals,
+  comments,
+  people,
+  revisions,
+  threads,
+} from "./tables.ts";
 
 export async function listThreads(
   db: Database,
@@ -109,6 +116,27 @@ async function findThread(db: Database, id: string) {
   return { thread, projectId };
 }
 
+// approve.REQUEST.1
+/** Changes can only be asked for while the newest revision is not approved. */
+async function checkRequest(tx: Database, planId: string, revisionId: string) {
+  const [newest] = await tx
+    .select({ id: revisions.id, approval: approvals.id })
+    .from(revisions)
+    .leftJoin(approvals, eq(approvals.revisionId, revisions.id))
+    .where(eq(revisions.planId, planId))
+    .orderBy(desc(revisions.number))
+    .limit(1);
+  if (newest?.id !== revisionId) {
+    throw conflict("There is a newer revision. Look at that one first.");
+  }
+  if (newest.approval) {
+    throw conflict("This revision is already approved.");
+  }
+  if (requestedChanges(await listThreads(tx, planId), revisionId)) {
+    throw conflict("Changes to this revision were already requested.");
+  }
+}
+
 export function startThread(
   db: Database,
   actor: Actor,
@@ -118,6 +146,7 @@ export function startThread(
 ) {
   return change(db, actor, async (tx) => {
     const plan = await findPlan(tx, planId);
+    if (target.kind === "revision") await checkRequest(tx, planId, target.id);
     const id = crypto.randomUUID();
     await tx.insert(threads).values({
       id,
