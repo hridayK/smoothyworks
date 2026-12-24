@@ -88,3 +88,12 @@ test("canvas.VIEW.3: Tidy separates nodes saved on top of each other", async ({
   await expect.poll(columns).toBeGreaterThan(5);
   expect(await overlaps(page)).toEqual([]);
 });
+
+test("canvas.HOME.2: the arrow leads back to all plans", async ({ page }) => {
+  await open(page);
+  const back = page.getByRole("link", { name: "All plans" });
+  await expect(back).toHaveAttribute("title", "All plans");
+  await back.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("planner");
+});

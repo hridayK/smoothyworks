@@ -244,8 +244,22 @@ export function Editor({ view, onReload }: EditorProps) {
   return (
     <div className="flex h-full flex-col bg-page text-ink">
       <header className="flex items-center gap-2 border-b border-line px-4 py-2">
-        <Link to="/" className="text-sm underline">
-          All plans
+        {/* canvas.HOME.2 */}
+        <Link
+          to="/"
+          aria-label="All plans"
+          title="All plans"
+          className="mr-1 flex size-9 shrink-0 items-center justify-center rounded-md border border-control bg-surface hover:bg-hover"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            className="size-5 fill-none stroke-current stroke-2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M19 12H5M11 6l-6 6 6 6" />
+          </svg>
         </Link>
         <div className="mr-auto min-w-0">
           <h1 className="truncate font-semibold">{plan.title}</h1>
