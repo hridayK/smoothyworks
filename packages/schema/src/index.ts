@@ -9,6 +9,7 @@ export {
   type ParsedPlanFile,
   type PlanFile,
   parsePlanFile,
+  requestedChanges,
   type Target,
   type Thread,
 } from "./planFile.ts";

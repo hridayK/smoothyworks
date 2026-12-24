@@ -29,24 +29,22 @@ Open the link it prints. The link works once and keeps that browser signed in
 for 30 days. Run `pnpm start` again for a new link. The server can only be
 reached from your own computer.
 
-To look around first, create a project and choose **Add the example**.
+To look around first, create a project, press **Import** and choose
+`examples/notifications.json` from this repository.
 
 ### 2. Connect your repository
 
-In a second terminal, make a token for Claude Code. It is shown only once.
-
-```sh
-pnpm planner token create "Claude Code"
-```
-
-Save it as an environment variable:
+On the start page, go to **Agent tokens** and press **Create token**. The token is
+shown only once, in a command that saves it as an environment variable:
 
 ```sh
 setx PLANNER_TOKEN "<the token>"      # Windows
 export PLANNER_TOKEN="<the token>"    # macOS and Linux, in your shell profile
 ```
 
-Then connect the repository you want to build in:
+To make it in a terminal instead, run `pnpm planner token create "Claude Code"`.
+
+Then connect the repository you want to build in, from a second terminal:
 
 ```sh
 pnpm planner init ../my-repository    # safe to run again
@@ -82,7 +80,14 @@ the code must do. Each step has an ID, such as `orders.EMAIL.1`.
 - **To change it yourself**, edit it on the canvas, then press **Submit**.
 - **To ask for a change**, select a box, line or step and write a comment. Then
   tell Claude Code to read your comments. Reload the page to see its new version.
+- **To ask for a change to the whole plan**, press **Request changes**. The plan
+  cannot be approved until there is a new version or you withdraw the request.
 - **To see what changed** between two versions, press **Compare**.
+- **To remove a plan**, press the back arrow to see all plans, then press
+  **Delete**. A plan that was approved before can only be archived, and you can
+  restore it later.
+- **To remove a project**, press **Delete** next to its name. Nothing changes in
+  your repository. Run `init` there again to bring the project back.
 - **To look up a word**, open the **Glossary**. Claude Code can suggest terms, and
   you decide which ones to keep.
 

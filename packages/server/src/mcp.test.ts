@@ -16,7 +16,7 @@ import example from "../../../examples/notifications.json" with {
 import { createAgentToken, revokeAgentToken } from "./agentTokens.ts";
 import { createApp } from "./app.ts";
 import type { Actor } from "./audit.ts";
-import { startThread } from "./comments.ts";
+import { resolveThread, startThread } from "./comments.ts";
 import { type Database, openDatabase } from "./database.ts";
 import { acceptSuggestion, listSuggestions } from "./glossary.ts";
 import {
@@ -28,7 +28,7 @@ import {
 } from "./plans.ts";
 import { createProject, localPerson } from "./projects.ts";
 import { openSigner, type Signer } from "./signing.ts";
-import { auditEvents } from "./tables.ts";
+import { auditEvents, work as workTable } from "./tables.ts";
 import { mayEdit } from "./work.ts";
 
 const parsed = parsePlanFile(example);
@@ -392,4 +392,39 @@ test("mcp.TOOLS.2: a plan above 30 nodes must be split", async () => {
   expect(refused).toContain("nodes: The plan has 31 nodes.");
   expect(refused).toContain("Split it into smaller features");
   expect(await propose(0, many(30))).toMatchObject({ revision: 1 });
+});
+
+test("approve.REQUEST.1: a request blocks approval until a new revision, and the agent sees it", async () => {
+  const { projectId, planId, propose, approve } = await begin();
+  await propose(0);
+  const newest = async () => (await getPlan(db, planId)).revisions[0]?.id ?? "";
+  const ask = (id: string) =>
+    startThread(db, me, planId, { kind: "revision", id }, "Use three tabs.");
+  const first = await newest();
+  const { id: threadId } = await ask(first);
+  await expect(ask(first)).rejects.toThrow("already requested");
+  await expect(approve()).rejects.toThrow("asked for changes");
+  expect(await call("get_plan", { planId })).toMatchObject({
+    changesRequested: "Use three tabs.",
+    approved: false,
+  });
+  const { threads } = await call("list_comments", { planId });
+  expect(threads[0].about).toMatchObject({ text: "Revision 1" });
+  const [work] = await db
+    .select()
+    .from(workTable)
+    .orderBy(desc(workTable.position));
+  const place = { projectId, branch: work?.branch ?? "" };
+  expect((await mayEdit(db, place, "c")).reason).toContain("asked for changes");
+
+  // Withdrawn and asked again, then answered with a new revision.
+  await resolveThread(db, me, threadId, true);
+  expect((await call("get_plan", { planId })).changesRequested).toBeNull();
+  await resolveThread(db, me, threadId, false);
+  await propose(1, { title: "Three tabs" });
+  await call("reply_comment", { threadId, text: "Now three." });
+  expect((await call("get_plan", { planId })).changesRequested).toBeNull();
+  await expect(ask(first)).rejects.toThrow("newer revision");
+  await approve();
+  await expect(ask(await newest())).rejects.toThrow("already approved");
 });

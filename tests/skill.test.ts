@@ -26,3 +26,11 @@ test("agent.SKILL.2: the skill has the size rules that the server enforces", () 
     "A new API, table, queue or permission always needs a plan",
   );
 });
+
+test("agent.SKILL.3: changes can be asked for in the chat, but approval cannot", () => {
+  const text = skill.replace(/\s+/g, " ");
+  expect(text).toContain(
+    "request in the chat is enough to send a new revision",
+  );
+  expect(text).toContain("Only approving has to happen there");
+});

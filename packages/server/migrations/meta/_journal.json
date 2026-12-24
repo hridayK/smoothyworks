@@ -57,6 +57,20 @@
       "when": 1798048570005,
       "tag": "0007_repositories",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798085608838,
+      "tag": "0008_remove_plans",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798110566084,
+      "tag": "0009_remove_projects",
+      "breakpoints": true
     }
   ]
 }

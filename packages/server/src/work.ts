@@ -1,10 +1,16 @@
-import type { EditAnswer } from "@planner/schema";
+import {
+  type EditAnswer,
+  PRODUCT_NAME,
+  requestedChanges,
+} from "@planner/schema";
 import { and, desc, eq } from "drizzle-orm";
 import { type Actor, change } from "./audit.ts";
+import { listThreads } from "./comments.ts";
 import type { Database } from "./database.ts";
 import { createPlan, latest } from "./plans.ts";
 import { getProject } from "./projects.ts";
-import { plans, work } from "./tables.ts";
+import { planOfFeature } from "./removal.ts";
+import { plans, projects, work } from "./tables.ts";
 
 type Place = { projectId: string; branch: string };
 
@@ -22,10 +28,7 @@ export function startPlan(
 ): Promise<{ planId: string; created: boolean }> {
   return db.transaction(async (tx) => {
     await getProject(tx, projectId);
-    const [known] = await tx
-      .select({ id: plans.id })
-      .from(plans)
-      .where(and(eq(plans.projectId, projectId), eq(plans.feature, feature)));
+    const known = await planOfFeature(tx, projectId, feature);
     const planId =
       known?.id ??
       (await createPlan(tx, actor, projectId, { feature, title })).id;
@@ -98,19 +101,31 @@ export async function mayEdit(
   commit: string,
 ): Promise<EditAnswer> {
   const no = (reason: string) => ({ allowed: false, reason });
+  const [project] = await db
+    .select({ deletedAt: projects.deletedAt })
+    .from(projects)
+    .where(eq(projects.id, projectId));
+  if (project?.deletedAt) {
+    return no(
+      `The project of this repository was deleted in ${PRODUCT_NAME}. Stop and tell the person. They can bring it back by running "${PRODUCT_NAME} init" here, or stop using ${PRODUCT_NAME} by removing its hook from .claude/settings.local.json.`,
+    );
+  }
   const rows = await db
     .select({
       planId: work.planId,
       commit: work.commit,
       reason: work.reason,
       feature: plans.feature,
+      archivedAt: plans.archivedAt,
+      deletedAt: plans.deletedAt,
     })
     .from(work)
     .leftJoin(plans, eq(plans.id, work.planId))
     .where(and(eq(work.projectId, projectId), eq(work.branch, branch)))
     .orderBy(desc(work.position));
   const current = rows.find((row) => row.planId || row.commit === commit);
-  if (!current) {
+  // plan.REMOVE.1: a plan that was put away allows nothing.
+  if (!current || current.archivedAt || current.deletedAt) {
     return no(
       `There is no approved plan for the branch "${branch}". Use the visual-plan skill: call start_plan and propose_revision, share the link and stop until a person approves. If the change is a small patch, call declare_patch with the reason instead.`,
     );
@@ -125,6 +140,14 @@ export async function mayEdit(
       allowed: true,
       reason: `${plan} is approved at revision ${revision?.number}.`,
     };
+  }
+  const request =
+    revision &&
+    requestedChanges(await listThreads(db, current.planId), revision.id);
+  if (request) {
+    return no(
+      `The person asked for changes to revision ${revision.number} of ${plan}. Read them with list_comments, send a new revision, answer with reply_comment, share the link and stop.`,
+    );
   }
   return no(
     revision

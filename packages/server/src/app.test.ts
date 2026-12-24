@@ -244,6 +244,8 @@ test("server.API.1: the project list shows each plan and its revision", async ()
       feature: "notifications",
       title: file.plan.title,
       revision: 1,
+      approved: false,
+      archived: false,
     },
   ]);
 });
@@ -380,6 +382,16 @@ test("auth.AGENT.1: only the hash is stored, and a revoked token stops at once",
   ).not.toBeNull();
 });
 
+test("auth.AGENT.3: the list never holds a token, and agents cannot read it", async () => {
+  const { id, token } = (await send("POST", "/api/tokens", { name: "A" })).body;
+  const list = (await send("GET", "/api/tokens")).body;
+  expect(list).toContainEqual(expect.objectContaining({ id, name: "A" }));
+  expect(JSON.stringify(list)).not.toContain(token);
+  const headers = { authorization: `Bearer ${token}` };
+  const asked = await send("GET", "/api/tokens", undefined, headers);
+  expect(asked.status).toBe(403);
+});
+
 test("auth.AGENT.2: an agent cannot approve, even with a person's cookie", async () => {
   const { plan, view } = await setUp();
   const { version } = (await view()).draft;
@@ -514,6 +526,15 @@ const writes: Record<
     path: ({ plan }) => `/api/plans/${plan}/draft`,
     body: ({ draft }) => draft,
   },
+  "DELETE /api/plans/:id": {
+    action: "plan.delete",
+    path: ({ plan }) => `/api/plans/${plan}`,
+  },
+  "PATCH /api/plans/:id": {
+    action: "plan.archive",
+    path: ({ plan }) => `/api/plans/${plan}`,
+    body: () => ({ archived: true }),
+  },
   "POST /api/plans/:id/discard": {
     action: "draft.discard",
     path: ({ plan }) => `/api/plans/${plan}/discard`,
@@ -570,6 +591,19 @@ const writes: Record<
     action: "token.revoke",
     path: ({ token }) => `/api/local/tokens/${token}/revoke`,
     headers: local,
+  },
+  "DELETE /api/projects/:id": {
+    action: "project.delete",
+    path: ({ project }) => `/api/projects/${project}`,
+  },
+  "POST /api/tokens": {
+    action: "token.create",
+    path: () => "/api/tokens",
+    body: () => ({ name: "Claude Code" }),
+  },
+  "DELETE /api/tokens/:id": {
+    action: "token.revoke",
+    path: ({ token }) => `/api/tokens/${token}`,
   },
   "POST /api/projects/:id/glossary": {
     action: "glossary.add",

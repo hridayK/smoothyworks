@@ -1,4 +1,4 @@
-import type { Target, Thread } from "@planner/schema";
+import type { RevisionSummary, Target, Thread } from "@planner/schema";
 import { type FormEvent, useState } from "react";
 import { isTarget } from "../target.ts";
 import { Button, inputClass } from "../ui.tsx";
@@ -27,42 +27,7 @@ export function Comments({ target, threads, actions }: CommentsProps) {
     >
       <h3 className="font-semibold">Comments</h3>
       {here.map((thread) => (
-        <article
-          key={thread.id}
-          className="space-y-3 rounded-lg border border-line p-3 text-sm"
-        >
-          {thread.comments.map((comment) => (
-            <div key={comment.id}>
-              <div className="text-xs text-muted">
-                {comment.author},{" "}
-                {new Date(comment.createdAt).toLocaleString([], {
-                  dateStyle: "medium",
-                  timeStyle: "short",
-                })}
-              </div>
-              <p className="whitespace-pre-wrap break-words">{comment.text}</p>
-            </div>
-          ))}
-          {thread.resolved ? (
-            <div className="flex items-center justify-between">
-              <span className="text-muted">Resolved</span>
-              <Button onClick={() => actions.resolve(thread.id, false)}>
-                Reopen
-              </Button>
-            </div>
-          ) : (
-            <>
-              <Write
-                label="Reply"
-                action="Reply"
-                onSend={(text) => actions.reply(thread.id, text)}
-              />
-              <Button onClick={() => actions.resolve(thread.id, true)}>
-                Resolve
-              </Button>
-            </>
-          )}
-        </article>
+        <ThreadCard key={thread.id} thread={thread} actions={actions} />
       ))}
       <Write
         label="New comment"
@@ -73,13 +38,87 @@ export function Comments({ target, threads, actions }: CommentsProps) {
   );
 }
 
+// approve.REQUEST.1
+/** Every request for changes to the whole plan, with the answers. */
+export function Requests({
+  revisions,
+  threads,
+  actions,
+}: Omit<CommentsProps, "target"> & { revisions: RevisionSummary[] }) {
+  const requests = threads.filter(({ target }) => target.kind === "revision");
+  if (requests.length === 0) return null;
+  return (
+    <section
+      aria-label="Requested changes"
+      className="space-y-4 border-t border-line pt-5"
+    >
+      <h3 className="font-semibold">Requested changes</h3>
+      {requests.map((thread) => {
+        const about = revisions.find(({ id }) => id === thread.target.id);
+        return (
+          <div key={thread.id} className="space-y-1">
+            {about && (
+              <p className="text-sm text-muted">Revision {about.number}</p>
+            )}
+            <ThreadCard thread={thread} actions={actions} />
+          </div>
+        );
+      })}
+    </section>
+  );
+}
+
+function ThreadCard({
+  thread,
+  actions,
+}: {
+  thread: Thread;
+  actions: CommentActions;
+}) {
+  return (
+    <article className="space-y-3 rounded-lg border border-line p-3 text-sm">
+      {thread.comments.map((comment) => (
+        <div key={comment.id}>
+          <div className="text-xs text-muted">
+            {comment.author},{" "}
+            {new Date(comment.createdAt).toLocaleString([], {
+              dateStyle: "medium",
+              timeStyle: "short",
+            })}
+          </div>
+          <p className="whitespace-pre-wrap break-words">{comment.text}</p>
+        </div>
+      ))}
+      {thread.resolved ? (
+        <div className="flex items-center justify-between">
+          <span className="text-muted">Resolved</span>
+          <Button onClick={() => actions.resolve(thread.id, false)}>
+            Reopen
+          </Button>
+        </div>
+      ) : (
+        <>
+          <Write
+            label="Reply"
+            action="Reply"
+            onSend={(text) => actions.reply(thread.id, text)}
+          />
+          <Button onClick={() => actions.resolve(thread.id, true)}>
+            Resolve
+          </Button>
+        </>
+      )}
+    </article>
+  );
+}
+
 type WriteProps = {
   label: string;
   action: string;
   onSend: (text: string) => Promise<boolean>;
 };
 
-function Write({ label, action, onSend }: WriteProps) {
+export function Write({ label, action, onSend }: WriteProps) {
   const [text, setText] = useState("");
   async function submit(event: FormEvent) {
     event.preventDefault();

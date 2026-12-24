@@ -1,4 +1,5 @@
 import type {
+  AgentToken,
   ApiProblem,
   ApprovalAnswer,
   AuditEvent,
@@ -61,10 +62,15 @@ type Created = { id: string };
 export const api = {
   signIn: (token: string) => send("POST", "/sign-in", { token }),
   person: () => send<Person>("GET", "/person"),
+  tokens: () => send<AgentToken[]>("GET", "/tokens"),
+  createToken: (name: string) =>
+    send<{ token: string }>("POST", "/tokens", { name }),
+  revokeToken: (id: string) => send("DELETE", `/tokens/${id}`),
   projects: () => send<ProjectSummary[]>("GET", "/projects"),
   createProject: (name: string) => send<Created>("POST", "/projects", { name }),
   renameProject: (id: string, name: string) =>
     send("PATCH", `/projects/${id}`, { name }),
+  deleteProject: (id: string) => send("DELETE", `/projects/${id}`),
   createPlan: (projectId: string, plan: { feature: string; title: string }) =>
     send<Created>("POST", `/projects/${projectId}/plans`, plan),
   importPlan: (projectId: string, file: PlanFile, replaceVersion?: number) =>
@@ -73,6 +79,9 @@ export const api = {
       ...(replaceVersion && { replaceVersion }),
     }),
   plan: (id: string) => send<PlanView>("GET", `/plans/${id}`),
+  deletePlan: (id: string) => send("DELETE", `/plans/${id}`),
+  archivePlan: (id: string, archived: boolean) =>
+    send("PATCH", `/plans/${id}`, { archived }),
   saveDraft: (id: string, version: number, plan: Plan) =>
     send<{ version: number }>("PUT", `/plans/${id}/draft`, { version, plan }),
   discard: (id: string, version: number) =>

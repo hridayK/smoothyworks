@@ -12,6 +12,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
 
@@ -28,6 +29,8 @@ export const projects = pgTable("projects", {
   id: id(),
   name: text().notNull(),
   createdAt: createdAt(),
+  // project.REMOVE.1
+  deletedAt: timestamp({ withTimezone: true }),
 });
 
 // trace.EXPORT.1
@@ -54,8 +57,17 @@ export const plans = pgTable(
       .references(() => projects.id),
     feature: text().notNull(),
     createdAt: createdAt(),
+    // plan.REMOVE.1
+    archivedAt: timestamp({ withTimezone: true }),
+    /** Set when only the add-only records of the plan are left. */
+    deletedAt: timestamp({ withTimezone: true }),
   },
-  (table) => [unique().on(table.projectId, table.feature)],
+  // A deleted plan does not keep its name from being used again.
+  (table) => [
+    uniqueIndex()
+      .on(table.projectId, table.feature)
+      .where(sql`${table.deletedAt} IS NULL`),
+  ],
 );
 
 /** The working copy of a plan. Its version goes up with every save. */
@@ -95,7 +107,9 @@ export const threads = pgTable(
     planId: uuid()
       .notNull()
       .references(() => plans.id),
-    targetKind: text({ enum: ["node", "link", "step"] }).notNull(),
+    targetKind: text({
+      enum: ["node", "link", "step", "revision"],
+    }).notNull(),
     targetId: text().notNull(),
     resolved: boolean().notNull().default(false),
     position: bigserial({ mode: "number" }).notNull(),

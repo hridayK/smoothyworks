@@ -88,6 +88,27 @@ test("server.API.1: an edit made just before leaving is saved", async ({
   expect(page.url()).toBe(url);
 });
 
+test("server.API.1: a slow answer from before an edit is not shown later", async ({
+  page,
+}) => {
+  // The plan is read again once it is open. That answer arrives very late.
+  let reads = 0;
+  await page.route(/\/api\/plans\/[^/]+$/, async (route) => {
+    reads += 1;
+    if (reads !== 2) return route.continue();
+    const response = await route.fetch();
+    await new Promise((resolve) => setTimeout(resolve, 2500));
+    await route.fulfill({ response }).catch(() => {}); // No longer wanted.
+  });
+  await open(page);
+  await expect.poll(() => reads).toBe(2);
+  await add(page);
+  await page.getByRole("link", { name: "All plans" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("planner");
+  await page.goBack();
+  await shown(page, 5);
+});
+
 test("server.API.1: a plan left in the browser by the prototype can be kept", async ({
   page,
 }) => {

@@ -1,9 +1,17 @@
 import type { Person, ProjectSummary } from "@planner/schema";
-import { asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { type Actor, change } from "./audit.ts";
 import type { Database } from "./database.ts";
 import { conflict, notFound } from "./problem.ts";
-import { drafts, people, plans, projects, revisions } from "./tables.ts";
+import {
+  approvals,
+  drafts,
+  people,
+  plans,
+  projects,
+  repositories,
+  revisions,
+} from "./tables.ts";
 
 /** The person using this computer. Created the first time. */
 export async function localPerson(db: Database): Promise<Person> {
@@ -51,15 +59,21 @@ export async function getProject(db: Database, id: string) {
   const [project] = await db
     .select({ id: projects.id, name: projects.name })
     .from(projects)
-    .where(eq(projects.id, id));
+    .where(and(eq(projects.id, id), isNull(projects.deletedAt)));
   if (!project) throw notFound("project");
   return project;
 }
 
 export async function listProjects(db: Database): Promise<ProjectSummary[]> {
   const all = await db
-    .select({ id: projects.id, name: projects.name })
+    .select({
+      id: projects.id,
+      name: projects.name,
+      connected: sql<boolean>`${repositories.projectId} is not null`,
+    })
     .from(projects)
+    .leftJoin(repositories, eq(repositories.projectId, projects.id))
+    .where(isNull(projects.deletedAt))
     .orderBy(asc(projects.createdAt));
   const rows = await db
     .select({
@@ -70,6 +84,8 @@ export async function listProjects(db: Database): Promise<ProjectSummary[]> {
       revision: sql<
         number | null
       >`(select max(${revisions.number}) from ${revisions} where ${revisions.planId} = ${plans.id})`,
+      approved: sql<boolean>`exists (select 1 from ${approvals} join ${revisions} on ${revisions.id} = ${approvals.revisionId} where ${revisions.planId} = ${plans.id})`,
+      archived: sql<boolean>`${plans.archivedAt} is not null`,
     })
     .from(plans)
     .innerJoin(drafts, eq(drafts.planId, plans.id))
@@ -82,6 +98,7 @@ export async function listProjects(db: Database): Promise<ProjectSummary[]> {
   }));
 }
 
+/** Makes a project, or brings back a deleted one that has this ID. */
 export function createProject(
   db: Database,
   actor: Actor,
@@ -95,7 +112,23 @@ export function createProject(
       .values(project)
       .onConflictDoNothing()
       .returning();
-    if (!made) throw conflict("This project already exists.");
+    if (!made) {
+      const [restored] = await tx
+        .update(projects)
+        .set({ deletedAt: null })
+        .where(and(eq(projects.id, id), isNotNull(projects.deletedAt)))
+        .returning({ id: projects.id, name: projects.name });
+      if (!restored) throw conflict("This project already exists.");
+      return {
+        result: restored,
+        event: {
+          action: "project.restore",
+          subjectId: id,
+          projectId: id,
+          detail: { name: restored.name },
+        },
+      };
+    }
     return {
       result: project,
       event: {

@@ -48,6 +48,7 @@ import {
   renamePerson,
   renameProject,
 } from "./projects.ts";
+import { archivePlan, deletePlan, deleteProject } from "./removal.ts";
 import {
   acceptStep,
   approveAndSave,
@@ -209,6 +210,21 @@ export function createApp({ db, personId, hosts, secret, signer }: AppOptions) {
     return c.json(await renamePerson(db, c.get("actor"), name));
   });
 
+  // auth.AGENT.3
+  app.get("/api/tokens", async (c) => {
+    if (c.get("actor").kind !== "person") {
+      throw forbidden("Only a person can see the tokens.");
+    }
+    return c.json(await listAgentTokens(db));
+  });
+  app.post("/api/tokens", async (c) => {
+    const { name } = await read(c, requests.name);
+    return c.json(await createAgentToken(db, c.get("actor"), name), 201);
+  });
+  app.delete("/api/tokens/:id", async (c) =>
+    c.json(await revokeAgentToken(db, c.get("actor"), idOf(c, "active token"))),
+  );
+
   app.get("/api/projects", async (c) => c.json(await listProjects(db)));
   app.post("/api/projects", async (c) => {
     const { name } = await read(c, requests.name);
@@ -220,6 +236,9 @@ export function createApp({ db, personId, hosts, secret, signer }: AppOptions) {
       await renameProject(db, c.get("actor"), idOf(c, "project"), name),
     );
   });
+  app.delete("/api/projects/:id", async (c) =>
+    c.json(await deleteProject(db, c.get("actor"), idOf(c, "project"))),
+  );
   app.get("/api/projects/:id/events", async (c) => {
     const { id } = await getProject(db, idOf(c, "project"));
     return c.json(await listEvents(db, id));
@@ -248,6 +267,15 @@ export function createApp({ db, personId, hosts, secret, signer }: AppOptions) {
     const { version, plan } = await read(c, requests.saveDraft);
     return c.json(
       await saveDraft(db, c.get("actor"), idOf(c, "plan"), version, plan),
+    );
+  });
+  app.delete("/api/plans/:id", async (c) =>
+    c.json(await deletePlan(db, c.get("actor"), idOf(c, "plan"))),
+  );
+  app.patch("/api/plans/:id", async (c) => {
+    const { archived } = await read(c, requests.archive);
+    return c.json(
+      await archivePlan(db, c.get("actor"), idOf(c, "plan"), archived),
     );
   });
   app.post("/api/plans/:id/discard", async (c) => {

@@ -1,8 +1,9 @@
-import type {
-  GlossaryTerm,
-  PlanView,
-  RevisionSummary,
-  TermSuggestion,
+import {
+  type GlossaryTerm,
+  type PlanView,
+  type RevisionSummary,
+  requestedChanges,
+  type TermSuggestion,
 } from "@planner/schema";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useReactFlow } from "@xyflow/react";
@@ -10,6 +11,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { ApiError, api, messageOf } from "./api.ts";
 import { autoLayout, NODE_HEIGHT, NODE_WIDTH } from "./canvas/layout.ts";
 import { fitOptions, PlanCanvas } from "./canvas/PlanCanvas.tsx";
+import { Write } from "./comments/Comments.tsx";
 import { Compare } from "./compare/Compare.tsx";
 import { Details } from "./details/Details.tsx";
 import {
@@ -31,6 +33,7 @@ import { GlossaryPanel } from "./glossary/GlossaryPanel.tsx";
 import { Outline } from "./outline/Outline.tsx";
 import { download } from "./planFiles.ts";
 import { planText } from "./planText.ts";
+import { SidePanel, usePanel } from "./SidePanel.tsx";
 import type { Target } from "./target.ts";
 import { ThemePicker } from "./theme/ThemePicker.tsx";
 import { approvalWarning } from "./trace/warning.ts";
@@ -52,10 +55,13 @@ const SAVE_LABEL: Record<SaveStatus, string> = {
   conflict: "Not saved",
 };
 
-function revisionLabel({ revisions, changed }: PlanView): string {
+function revisionLabel({ revisions, changed, threads }: PlanView): string {
   const [newest] = revisions;
   if (!newest) return "Not submitted yet";
   if (changed) return `Edited since revision ${newest.number}`;
+  if (requestedChanges(threads, newest.id)) {
+    return `Revision ${newest.number}, changes requested`;
+  }
   const by = newest.approvals.map(({ approver }) => approver).join(", ");
   return `Revision ${newest.number}, ${by ? `approved by ${by}` : "not approved"}`;
 }
@@ -63,6 +69,11 @@ function revisionLabel({ revisions, changed }: PlanView): string {
 export function Editor({ view, onReload }: EditorProps) {
   const { id: planId, threads } = view;
   const [newest] = view.revisions;
+  const request =
+    !view.changed && newest && requestedChanges(threads, newest.id);
+  const canApprove =
+    !view.changed && newest?.approvals.length === 0 && !request;
+  const [requesting, setRequesting] = useState(false);
   // Only the first draft is used. Later ones would undo what is typed here.
   const history = useHistory(view.draft.plan);
   const { present: plan, edit, undo, redo } = history;
@@ -83,6 +94,8 @@ export function Editor({ view, onReload }: EditorProps) {
   const [asText, setAsText] = useState(false);
   const [showGlossary, setShowGlossary] = useState(false);
   const [comparing, setComparing] = useState(false);
+  const [outlineOpen, setOutlineOpen] = usePanel("outline");
+  const [sideOpen, setSideOpen] = usePanel("details");
   const canCompare = view.revisions.length > (view.changed ? 0 : 1);
   const projectId = view.project.id;
   const { data: terms = NO_TERMS } = useQuery({
@@ -244,8 +257,22 @@ export function Editor({ view, onReload }: EditorProps) {
   return (
     <div className="flex h-full flex-col bg-page text-ink">
       <header className="flex items-center gap-2 border-b border-line px-4 py-2">
-        <Link to="/" className="text-sm underline">
-          All plans
+        {/* canvas.HOME.2 */}
+        <Link
+          to="/"
+          aria-label="All plans"
+          title="All plans"
+          className="mr-1 flex size-9 shrink-0 items-center justify-center rounded-md border border-control bg-surface hover:bg-hover"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            className="size-5 fill-none stroke-current stroke-2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M19 12H5M11 6l-6 6 6 6" />
+          </svg>
         </Link>
         <div className="mr-auto min-w-0">
           <h1 className="truncate font-semibold">{plan.title}</h1>
@@ -273,9 +300,13 @@ export function Editor({ view, onReload }: EditorProps) {
           {asText ? "Show graph" : "Show text"}
         </Button>
         <Button
-          aria-pressed={showGlossary}
+          aria-pressed={showGlossary && sideOpen}
           disabled={asText || comparing}
-          onClick={() => setShowGlossary(!showGlossary)}
+          onClick={() => {
+            // Also opens the panel it is in, when that is hidden.
+            setShowGlossary(!sideOpen || !showGlossary);
+            setSideOpen(true);
+          }}
         >
           Glossary
           {suggestions.length > 0 && `, ${suggestions.length} suggested`}
@@ -293,7 +324,15 @@ export function Editor({ view, onReload }: EditorProps) {
           <Button onClick={discard}>Discard edits</Button>
         )}
         {(view.changed || !newest) && <Button onClick={submit}>Submit</Button>}
-        {!view.changed && newest?.approvals.length === 0 && (
+        {canApprove && (
+          <Button
+            aria-expanded={requesting}
+            onClick={() => setRequesting(!requesting)}
+          >
+            Request changes
+          </Button>
+        )}
+        {canApprove && (
           <Button
             onClick={() => approve(newest)}
             disabled={saving !== "saved" || approving}
@@ -321,6 +360,43 @@ export function Editor({ view, onReload }: EditorProps) {
           <Button onClick={() => setProblem(null)}>Dismiss</Button>
         </Alert>
       )}
+      {canApprove && requesting && (
+        <section
+          aria-label="Request changes"
+          className="space-y-2 border-b border-line bg-surface px-4 py-3"
+        >
+          <Write
+            label={`What should change in revision ${newest.number}?`}
+            action="Send request"
+            onSend={async (text) => {
+              const target = { kind: "revision", id: newest.id } as const;
+              const sent = await attempt(() =>
+                api.comment(planId, target, text),
+              );
+              if (sent) setRequesting(false);
+              return sent;
+            }}
+          />
+        </section>
+      )}
+      {request && (
+        <section
+          aria-label="Changes requested"
+          className="flex items-center gap-4 border-b border-line bg-changed px-4 py-2 text-sm text-on-changed"
+        >
+          <p className="mr-auto line-clamp-3 whitespace-pre-wrap">
+            <span className="font-semibold">You asked for changes:</span>{" "}
+            {request.comments[0]?.text}
+          </p>
+          <p className="shrink-0">Now ask Claude Code to check the plan.</p>
+          <Button
+            className="shrink-0 text-ink"
+            onClick={() => attempt(() => api.resolve(request.id, true))}
+          >
+            Withdraw
+          </Button>
+        </section>
+      )}
       {comparing ? (
         <GlossaryProvider terms={terms}>
           <Compare
@@ -337,7 +413,14 @@ export function Editor({ view, onReload }: EditorProps) {
       ) : (
         <GlossaryProvider terms={terms}>
           <div className="flex min-h-0 flex-1">
-            <Outline plan={plan} selected={selected} onSelect={goTo} />
+            <SidePanel
+              side="left"
+              label="outline"
+              open={outlineOpen}
+              onChange={setOutlineOpen}
+            >
+              <Outline plan={plan} selected={selected} onSelect={goTo} />
+            </SidePanel>
             <main className="min-w-0 flex-1">
               <PlanCanvas
                 plan={plan}
@@ -355,40 +438,49 @@ export function Editor({ view, onReload }: EditorProps) {
                 }}
               />
             </main>
-            {showGlossary ? (
-              <GlossaryPanel
-                terms={terms}
-                suggestions={suggestions}
-                actions={{
-                  add: (entry) => attempt(() => api.addTerm(projectId, entry)),
-                  update: ({ id, version }, entry) =>
-                    attempt(() => api.updateTerm(id, version, entry)),
-                  remove: ({ id, version }) =>
-                    attempt(() => api.deleteTerm(id, version)),
-                  accept: ({ id }) => attempt(() => api.acceptTerm(id)),
-                  dismiss: ({ id }) => attempt(() => api.dismissTerm(id)),
-                }}
-              />
-            ) : (
-              <Details
-                plan={plan}
-                selected={selected}
-                onSelect={setSelected}
-                onEdit={edit}
-                threads={threads}
-                trace={trace}
-                onAccept={(step, seen) =>
-                  attempt(() => api.acceptStep(planId, step, seen))
-                }
-                comments={{
-                  start: (target, text) =>
-                    attempt(() => api.comment(planId, target, text)),
-                  reply: (id, text) => attempt(() => api.reply(id, text)),
-                  resolve: (id, resolved) =>
-                    attempt(() => api.resolve(id, resolved)),
-                }}
-              />
-            )}
+            <SidePanel
+              side="right"
+              label="side panel"
+              open={sideOpen}
+              onChange={setSideOpen}
+            >
+              {showGlossary ? (
+                <GlossaryPanel
+                  terms={terms}
+                  suggestions={suggestions}
+                  actions={{
+                    add: (entry) =>
+                      attempt(() => api.addTerm(projectId, entry)),
+                    update: ({ id, version }, entry) =>
+                      attempt(() => api.updateTerm(id, version, entry)),
+                    remove: ({ id, version }) =>
+                      attempt(() => api.deleteTerm(id, version)),
+                    accept: ({ id }) => attempt(() => api.acceptTerm(id)),
+                    dismiss: ({ id }) => attempt(() => api.dismissTerm(id)),
+                  }}
+                />
+              ) : (
+                <Details
+                  plan={plan}
+                  selected={selected}
+                  onSelect={setSelected}
+                  onEdit={edit}
+                  threads={threads}
+                  revisions={view.revisions}
+                  trace={trace}
+                  onAccept={(step, seen) =>
+                    attempt(() => api.acceptStep(planId, step, seen))
+                  }
+                  comments={{
+                    start: (target, text) =>
+                      attempt(() => api.comment(planId, target, text)),
+                    reply: (id, text) => attempt(() => api.reply(id, text)),
+                    resolve: (id, resolved) =>
+                      attempt(() => api.resolve(id, resolved)),
+                  }}
+                />
+              )}
+            </SidePanel>
           </div>
         </GlossaryProvider>
       )}

@@ -13,14 +13,10 @@ import { stringify } from "yaml";
 import { type Actor, change } from "./audit.ts";
 import type { Database } from "./database.ts";
 import { listTerms } from "./glossary.ts";
-import {
-  approvedRevision,
-  approveRevision,
-  findPlan,
-  getRevision,
-} from "./plans.ts";
+import { approvedRevision, approveRevision, getRevision } from "./plans.ts";
 import { conflict, forbidden, notFound, Problem } from "./problem.ts";
 import { getProject } from "./projects.ts";
+import { findPlan } from "./removal.ts";
 import type { Signer } from "./signing.ts";
 import { repositories, signingKeys } from "./tables.ts";
 import { PROJECT_FILE, readProjectFile, readReports } from "./trace/check.ts";

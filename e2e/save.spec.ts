@@ -90,7 +90,9 @@ test("canvas.SAVE.1: declining an import keeps the current plan", async ({
   await newProject(page, name);
   await page.goto("/");
   const project = page.getByRole("region", { name });
-  await project.getByRole("button", { name: "Add the example" }).click();
+  await project
+    .getByLabel("Plan file")
+    .setInputFiles("examples/notifications.json");
   await shown(page, 4);
   await page.getByRole("link", { name: "All plans" }).click();
   page.on("dialog", (dialog) => dialog.dismiss());
