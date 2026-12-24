@@ -31,6 +31,7 @@ import { GlossaryPanel } from "./glossary/GlossaryPanel.tsx";
 import { Outline } from "./outline/Outline.tsx";
 import { download } from "./planFiles.ts";
 import { planText } from "./planText.ts";
+import { SidePanel, usePanel } from "./SidePanel.tsx";
 import type { Target } from "./target.ts";
 import { ThemePicker } from "./theme/ThemePicker.tsx";
 import { approvalWarning } from "./trace/warning.ts";
@@ -83,6 +84,8 @@ export function Editor({ view, onReload }: EditorProps) {
   const [asText, setAsText] = useState(false);
   const [showGlossary, setShowGlossary] = useState(false);
   const [comparing, setComparing] = useState(false);
+  const [outlineOpen, setOutlineOpen] = usePanel("outline");
+  const [sideOpen, setSideOpen] = usePanel("details");
   const canCompare = view.revisions.length > (view.changed ? 0 : 1);
   const projectId = view.project.id;
   const { data: terms = NO_TERMS } = useQuery({
@@ -287,9 +290,13 @@ export function Editor({ view, onReload }: EditorProps) {
           {asText ? "Show graph" : "Show text"}
         </Button>
         <Button
-          aria-pressed={showGlossary}
+          aria-pressed={showGlossary && sideOpen}
           disabled={asText || comparing}
-          onClick={() => setShowGlossary(!showGlossary)}
+          onClick={() => {
+            // Also opens the panel it is in, when that is hidden.
+            setShowGlossary(!sideOpen || !showGlossary);
+            setSideOpen(true);
+          }}
         >
           Glossary
           {suggestions.length > 0 && `, ${suggestions.length} suggested`}
@@ -351,7 +358,14 @@ export function Editor({ view, onReload }: EditorProps) {
       ) : (
         <GlossaryProvider terms={terms}>
           <div className="flex min-h-0 flex-1">
-            <Outline plan={plan} selected={selected} onSelect={goTo} />
+            <SidePanel
+              side="left"
+              label="outline"
+              open={outlineOpen}
+              onChange={setOutlineOpen}
+            >
+              <Outline plan={plan} selected={selected} onSelect={goTo} />
+            </SidePanel>
             <main className="min-w-0 flex-1">
               <PlanCanvas
                 plan={plan}
@@ -369,40 +383,48 @@ export function Editor({ view, onReload }: EditorProps) {
                 }}
               />
             </main>
-            {showGlossary ? (
-              <GlossaryPanel
-                terms={terms}
-                suggestions={suggestions}
-                actions={{
-                  add: (entry) => attempt(() => api.addTerm(projectId, entry)),
-                  update: ({ id, version }, entry) =>
-                    attempt(() => api.updateTerm(id, version, entry)),
-                  remove: ({ id, version }) =>
-                    attempt(() => api.deleteTerm(id, version)),
-                  accept: ({ id }) => attempt(() => api.acceptTerm(id)),
-                  dismiss: ({ id }) => attempt(() => api.dismissTerm(id)),
-                }}
-              />
-            ) : (
-              <Details
-                plan={plan}
-                selected={selected}
-                onSelect={setSelected}
-                onEdit={edit}
-                threads={threads}
-                trace={trace}
-                onAccept={(step, seen) =>
-                  attempt(() => api.acceptStep(planId, step, seen))
-                }
-                comments={{
-                  start: (target, text) =>
-                    attempt(() => api.comment(planId, target, text)),
-                  reply: (id, text) => attempt(() => api.reply(id, text)),
-                  resolve: (id, resolved) =>
-                    attempt(() => api.resolve(id, resolved)),
-                }}
-              />
-            )}
+            <SidePanel
+              side="right"
+              label="side panel"
+              open={sideOpen}
+              onChange={setSideOpen}
+            >
+              {showGlossary ? (
+                <GlossaryPanel
+                  terms={terms}
+                  suggestions={suggestions}
+                  actions={{
+                    add: (entry) =>
+                      attempt(() => api.addTerm(projectId, entry)),
+                    update: ({ id, version }, entry) =>
+                      attempt(() => api.updateTerm(id, version, entry)),
+                    remove: ({ id, version }) =>
+                      attempt(() => api.deleteTerm(id, version)),
+                    accept: ({ id }) => attempt(() => api.acceptTerm(id)),
+                    dismiss: ({ id }) => attempt(() => api.dismissTerm(id)),
+                  }}
+                />
+              ) : (
+                <Details
+                  plan={plan}
+                  selected={selected}
+                  onSelect={setSelected}
+                  onEdit={edit}
+                  threads={threads}
+                  trace={trace}
+                  onAccept={(step, seen) =>
+                    attempt(() => api.acceptStep(planId, step, seen))
+                  }
+                  comments={{
+                    start: (target, text) =>
+                      attempt(() => api.comment(planId, target, text)),
+                    reply: (id, text) => attempt(() => api.reply(id, text)),
+                    resolve: (id, resolved) =>
+                      attempt(() => api.resolve(id, resolved)),
+                  }}
+                />
+              )}
+            </SidePanel>
           </div>
         </GlossaryProvider>
       )}
