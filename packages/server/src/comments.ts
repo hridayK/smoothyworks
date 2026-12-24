@@ -4,7 +4,8 @@ import { z } from "zod";
 import { type Actor, change } from "./audit.ts";
 import type { Database } from "./database.ts";
 import { notFound } from "./problem.ts";
-import { agentTokens, comments, people, plans, threads } from "./tables.ts";
+import { findPlan } from "./removal.ts";
+import { agentTokens, comments, people, threads } from "./tables.ts";
 
 export async function listThreads(
   db: Database,
@@ -102,13 +103,10 @@ export async function addThreads(
 }
 
 async function findThread(db: Database, id: string) {
-  const [found] = await db
-    .select({ thread: threads, projectId: plans.projectId })
-    .from(threads)
-    .innerJoin(plans, eq(plans.id, threads.planId))
-    .where(eq(threads.id, id));
-  if (!found) throw notFound("comment thread");
-  return found;
+  const [thread] = await db.select().from(threads).where(eq(threads.id, id));
+  if (!thread) throw notFound("comment thread");
+  const { projectId } = await findPlan(db, thread.planId);
+  return { thread, projectId };
 }
 
 export function startThread(
@@ -119,8 +117,7 @@ export function startThread(
   text: string,
 ) {
   return change(db, actor, async (tx) => {
-    const [plan] = await tx.select().from(plans).where(eq(plans.id, planId));
-    if (!plan) throw notFound("plan");
+    const plan = await findPlan(tx, planId);
     const id = crypto.randomUUID();
     await tx.insert(threads).values({
       id,

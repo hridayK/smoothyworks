@@ -244,6 +244,8 @@ test("server.API.1: the project list shows each plan and its revision", async ()
       feature: "notifications",
       title: file.plan.title,
       revision: 1,
+      approved: false,
+      archived: false,
     },
   ]);
 });
@@ -513,6 +515,15 @@ const writes: Record<
     action: "draft.save",
     path: ({ plan }) => `/api/plans/${plan}/draft`,
     body: ({ draft }) => draft,
+  },
+  "DELETE /api/plans/:id": {
+    action: "plan.delete",
+    path: ({ plan }) => `/api/plans/${plan}`,
+  },
+  "PATCH /api/plans/:id": {
+    action: "plan.archive",
+    path: ({ plan }) => `/api/plans/${plan}`,
+    body: () => ({ archived: true }),
   },
   "POST /api/plans/:id/discard": {
     action: "draft.discard",

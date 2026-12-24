@@ -18,6 +18,7 @@ import { addThreads, listThreads } from "./comments.ts";
 import type { Database } from "./database.ts";
 import { conflict, forbidden, notFound, Problem } from "./problem.ts";
 import { getProject } from "./projects.ts";
+import { findPlan, planOfFeature } from "./removal.ts";
 import type { Signer } from "./signing.ts";
 import {
   approvals,
@@ -32,12 +33,6 @@ import { isReserved } from "./trace/files.ts";
 
 const OUTDATED =
   "This plan was changed somewhere else after you opened it. Nothing was overwritten.";
-
-export async function findPlan(db: Database, id: string) {
-  const [plan] = await db.select().from(plans).where(eq(plans.id, id));
-  if (!plan) throw notFound("plan");
-  return plan;
-}
 
 async function newestRevision(db: Database, planId: string) {
   const [newest] = await db
@@ -230,6 +225,7 @@ export function createPlan(
       layout: {},
     });
     if (!plan) {
+      await planOfFeature(tx, projectId, feature); // Says when it is archived.
       throw conflict(`This project already has a plan called "${feature}".`);
     }
     return {
@@ -259,35 +255,23 @@ export function importPlan(
     let plan = await insertPlan(tx, projectId, content);
     const replaced = !plan;
     if (!plan) {
-      const [existing] = await tx
-        .select({
-          id: plans.id,
-          version: drafts.version,
-          content: drafts.content,
-        })
-        .from(plans)
-        .innerJoin(drafts, eq(drafts.planId, plans.id))
-        .where(
-          and(
-            eq(plans.projectId, projectId),
-            eq(plans.feature, content.feature),
-          ),
-        );
-      if (!existing) throw notFound("plan");
+      const known = await planOfFeature(tx, projectId, content.feature);
+      if (!known) throw notFound("plan");
+      const existing = await lockDraft(tx, known.id);
       if (replaceVersion === undefined) {
         throw new Problem(409, {
           code: "exists",
           message: `This project already has a plan called "${content.feature}".`,
           existing: {
-            planId: existing.id,
+            planId: known.id,
             title: existing.content.title,
             version: existing.version,
           },
         });
       }
-      await writeDraft(tx, existing.id, replaceVersion, content);
-      await tx.delete(threads).where(eq(threads.planId, existing.id));
-      plan = await findPlan(tx, existing.id);
+      await writeDraft(tx, known.id, replaceVersion, content);
+      await tx.delete(threads).where(eq(threads.planId, known.id));
+      plan = known;
     }
     await addThreads(tx, actor, plan.id, file.comments);
     return {
@@ -515,6 +499,7 @@ export async function getRevision(
     .from(revisions)
     .where(eq(revisions.id, id));
   if (!revision) throw notFound("revision");
+  await findPlan(db, revision.planId);
   return {
     id,
     planId: revision.planId,
@@ -540,11 +525,7 @@ export function approveRevision(
     const revision = await getRevision(tx, revisionId);
     const plan = await findPlan(tx, revision.planId);
     // Waits for a submission that is under way, which locks the draft too.
-    await tx
-      .select({ id: drafts.id })
-      .from(drafts)
-      .where(eq(drafts.planId, plan.id))
-      .for("update");
+    await lockDraft(tx, plan.id);
     const newest = await newestRevision(tx, plan.id);
     if (newest?.id !== revisionId) {
       throw conflict(

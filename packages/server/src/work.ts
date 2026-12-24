@@ -4,6 +4,7 @@ import { type Actor, change } from "./audit.ts";
 import type { Database } from "./database.ts";
 import { createPlan, latest } from "./plans.ts";
 import { getProject } from "./projects.ts";
+import { planOfFeature } from "./removal.ts";
 import { plans, work } from "./tables.ts";
 
 type Place = { projectId: string; branch: string };
@@ -22,10 +23,7 @@ export function startPlan(
 ): Promise<{ planId: string; created: boolean }> {
   return db.transaction(async (tx) => {
     await getProject(tx, projectId);
-    const [known] = await tx
-      .select({ id: plans.id })
-      .from(plans)
-      .where(and(eq(plans.projectId, projectId), eq(plans.feature, feature)));
+    const known = await planOfFeature(tx, projectId, feature);
     const planId =
       known?.id ??
       (await createPlan(tx, actor, projectId, { feature, title })).id;
@@ -104,13 +102,16 @@ export async function mayEdit(
       commit: work.commit,
       reason: work.reason,
       feature: plans.feature,
+      archivedAt: plans.archivedAt,
+      deletedAt: plans.deletedAt,
     })
     .from(work)
     .leftJoin(plans, eq(plans.id, work.planId))
     .where(and(eq(work.projectId, projectId), eq(work.branch, branch)))
     .orderBy(desc(work.position));
   const current = rows.find((row) => row.planId || row.commit === commit);
-  if (!current) {
+  // plan.REMOVE.1: a plan that was put away allows nothing.
+  if (!current || current.archivedAt || current.deletedAt) {
     return no(
       `There is no approved plan for the branch "${branch}". Use the visual-plan skill: call start_plan and propose_revision, share the link and stop until a person approves. If the change is a small patch, call declare_patch with the reason instead.`,
     );

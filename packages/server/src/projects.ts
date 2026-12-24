@@ -3,7 +3,14 @@ import { asc, eq, sql } from "drizzle-orm";
 import { type Actor, change } from "./audit.ts";
 import type { Database } from "./database.ts";
 import { conflict, notFound } from "./problem.ts";
-import { drafts, people, plans, projects, revisions } from "./tables.ts";
+import {
+  approvals,
+  drafts,
+  people,
+  plans,
+  projects,
+  revisions,
+} from "./tables.ts";
 
 /** The person using this computer. Created the first time. */
 export async function localPerson(db: Database): Promise<Person> {
@@ -70,6 +77,8 @@ export async function listProjects(db: Database): Promise<ProjectSummary[]> {
       revision: sql<
         number | null
       >`(select max(${revisions.number}) from ${revisions} where ${revisions.planId} = ${plans.id})`,
+      approved: sql<boolean>`exists (select 1 from ${approvals} join ${revisions} on ${revisions.id} = ${approvals.revisionId} where ${revisions.planId} = ${plans.id})`,
+      archived: sql<boolean>`${plans.archivedAt} is not null`,
     })
     .from(plans)
     .innerJoin(drafts, eq(drafts.planId, plans.id))

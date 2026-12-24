@@ -1,6 +1,7 @@
 import {
   FEATURE_PATTERN,
   type PlanFile,
+  type PlanSummary,
   type ProjectSummary,
   parsePlanFile,
 } from "@planner/schema";
@@ -57,6 +58,20 @@ export function Project({ project, attempt, onProblem }: ProjectProps) {
     if (parsed.ok) add(parsed.file);
   }
 
+  // plan.REMOVE.1
+  async function remove({ id, title, approved }: PlanSummary) {
+    const question = approved
+      ? `Archive "${title}"? It leaves this list, and you can restore it later. Its approvals are kept, and files in your repository do not change.`
+      : `Delete "${title}" with its draft and comments? This cannot be undone.`;
+    if (!window.confirm(question)) return;
+    await attempt(() =>
+      approved ? api.archivePlan(id, true) : api.deletePlan(id),
+    );
+  }
+
+  const shown = project.plans.filter((plan) => !plan.archived);
+  const archived = project.plans.filter((plan) => plan.archived);
+
   return (
     <section aria-label={project.name} className="space-y-3">
       <div className="flex items-center gap-2">
@@ -89,7 +104,7 @@ export function Project({ project, attempt, onProblem }: ProjectProps) {
         />
       )}
       {open === "plan" && <NewPlan projectId={project.id} attempt={attempt} />}
-      {project.plans.length === 0 ? (
+      {shown.length === 0 ? (
         <div className="flex items-center gap-3 text-sm text-muted">
           <p>No plans yet.</p>
           <Button className="text-ink" onClick={addExample}>
@@ -98,11 +113,11 @@ export function Project({ project, attempt, onProblem }: ProjectProps) {
         </div>
       ) : (
         <ul className="divide-y divide-line rounded-lg border border-line bg-surface">
-          {project.plans.map((plan) => (
-            <li key={plan.id}>
+          {shown.map((plan) => (
+            <li key={plan.id} className="flex items-center gap-2 pr-3">
               <Link
                 to={planPath(plan.id)}
-                className="flex items-baseline gap-3 px-4 py-3 hover:bg-hover"
+                className="flex min-w-0 flex-1 items-baseline gap-3 px-4 py-3 hover:bg-hover"
               >
                 <span className="font-medium">{plan.title}</span>
                 <span className="mr-auto font-mono text-xs text-muted">
@@ -114,9 +129,41 @@ export function Project({ project, attempt, onProblem }: ProjectProps) {
                     : `Revision ${plan.revision}`}
                 </span>
               </Link>
+              <Button
+                aria-label={`${plan.approved ? "Archive" : "Delete"} ${plan.title}`}
+                onClick={() => remove(plan)}
+              >
+                {plan.approved ? "Archive" : "Delete"}
+              </Button>
             </li>
           ))}
         </ul>
+      )}
+      {archived.length > 0 && (
+        <details className="text-sm">
+          <summary className="cursor-pointer text-muted">
+            Archived ({archived.length})
+          </summary>
+          <ul className="mt-2 divide-y divide-line rounded-lg border border-line">
+            {archived.map((plan) => (
+              <li
+                key={plan.id}
+                className="flex items-center gap-3 py-2 pr-3 pl-4"
+              >
+                <span>{plan.title}</span>
+                <span className="mr-auto font-mono text-xs text-muted">
+                  {plan.feature}
+                </span>
+                <Button
+                  aria-label={`Restore ${plan.title}`}
+                  onClick={() => attempt(() => api.archivePlan(plan.id, false))}
+                >
+                  Restore
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </details>
       )}
     </section>
   );

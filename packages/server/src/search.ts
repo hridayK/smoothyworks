@@ -1,4 +1,4 @@
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq, isNull } from "drizzle-orm";
 import type { Database } from "./database.ts";
 import { readPlan } from "./plans.ts";
 import { plans } from "./tables.ts";
@@ -22,7 +22,13 @@ export async function searchPlans(
   const rows = await db
     .select({ id: plans.id })
     .from(plans)
-    .where(projectId ? eq(plans.projectId, projectId) : undefined)
+    .where(
+      and(
+        isNull(plans.archivedAt),
+        isNull(plans.deletedAt),
+        projectId ? eq(plans.projectId, projectId) : undefined,
+      ),
+    )
     .orderBy(asc(plans.createdAt));
   const found = await Promise.all(
     rows.map(async ({ id }) => {

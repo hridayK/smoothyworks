@@ -48,6 +48,7 @@ import {
   renamePerson,
   renameProject,
 } from "./projects.ts";
+import { archivePlan, deletePlan } from "./removal.ts";
 import {
   acceptStep,
   approveAndSave,
@@ -248,6 +249,15 @@ export function createApp({ db, personId, hosts, secret, signer }: AppOptions) {
     const { version, plan } = await read(c, requests.saveDraft);
     return c.json(
       await saveDraft(db, c.get("actor"), idOf(c, "plan"), version, plan),
+    );
+  });
+  app.delete("/api/plans/:id", async (c) =>
+    c.json(await deletePlan(db, c.get("actor"), idOf(c, "plan"))),
+  );
+  app.patch("/api/plans/:id", async (c) => {
+    const { archived } = await read(c, requests.archive);
+    return c.json(
+      await archivePlan(db, c.get("actor"), idOf(c, "plan"), archived),
     );
   });
   app.post("/api/plans/:id/discard", async (c) => {

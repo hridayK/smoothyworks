@@ -73,6 +73,9 @@ export const api = {
       ...(replaceVersion && { replaceVersion }),
     }),
   plan: (id: string) => send<PlanView>("GET", `/plans/${id}`),
+  deletePlan: (id: string) => send("DELETE", `/plans/${id}`),
+  archivePlan: (id: string, archived: boolean) =>
+    send("PATCH", `/plans/${id}`, { archived }),
   saveDraft: (id: string, version: number, plan: Plan) =>
     send<{ version: number }>("PUT", `/plans/${id}/draft`, { version, plan }),
   discard: (id: string, version: number) =>

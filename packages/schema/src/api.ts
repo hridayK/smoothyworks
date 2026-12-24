@@ -26,6 +26,7 @@ export const requests = {
     replaceVersion: version.optional(),
   }),
   saveDraft: z.strictObject({ version, plan: planSchema }),
+  archive: z.strictObject({ archived: z.boolean() }),
   atVersion: z.strictObject({ version }),
   newThread: z.strictObject({ target: targetSchema, text: words }),
   newComment: z.strictObject({ text: words }),
@@ -59,6 +60,9 @@ export type PlanSummary = {
   title: string;
   /** The number of the newest revision, or null when none was submitted. */
   revision: number | null;
+  /** True when any revision was approved, so the plan cannot be deleted. */
+  approved: boolean;
+  archived: boolean;
 };
 
 export type ProjectSummary = {
