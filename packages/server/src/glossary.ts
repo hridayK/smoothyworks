@@ -51,6 +51,7 @@ async function lockTerm(tx: Database, id: string, version: number) {
       `"${found.term}" was changed somewhere else after you opened it. Nothing was overwritten.`,
     );
   }
+  await getProject(tx, found.projectId); // Refuses a deleted project.
   return found;
 }
 
@@ -232,6 +233,7 @@ async function takeSuggestion(tx: Database, id: string) {
     .where(eq(glossarySuggestions.id, id))
     .returning();
   if (!taken) throw notFound("suggestion");
+  await getProject(tx, taken.projectId);
   return taken;
 }
 

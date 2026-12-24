@@ -2,6 +2,7 @@ import {
   FEATURE_PATTERN,
   type PlanFile,
   type PlanSummary,
+  PRODUCT_NAME,
   type ProjectSummary,
 } from "@planner/schema";
 import { type ChangeEvent, type FormEvent, useRef, useState } from "react";
@@ -63,6 +64,18 @@ export function Project({ project, attempt, onProblem }: ProjectProps) {
     );
   }
 
+  // project.REMOVE.1
+  async function removeProject() {
+    const { id, name, connected, plans } = project;
+    const count = plans.length === 1 ? "1 plan" : `${plans.length} plans`;
+    const what = plans.length > 0 ? ` and its ${count}` : "";
+    const after = connected
+      ? `Files in its repository do not change, but Claude Code cannot edit code there. To bring the project back, run "${PRODUCT_NAME} init" in that repository.`
+      : "It cannot be brought back in the app.";
+    if (!window.confirm(`Delete "${name}"${what}? ${after}`)) return;
+    await attempt(() => api.deleteProject(id));
+  }
+
   const shown = project.plans.filter((plan) => !plan.archived);
   const archived = project.plans.filter((plan) => plan.archived);
 
@@ -86,6 +99,12 @@ export function Project({ project, attempt, onProblem }: ProjectProps) {
         />
         <Button onClick={() => setOpen(open === "plan" ? null : "plan")}>
           New plan
+        </Button>
+        <Button
+          aria-label={`Delete project ${project.name}`}
+          onClick={removeProject}
+        >
+          Delete
         </Button>
       </div>
       {open === "rename" && (

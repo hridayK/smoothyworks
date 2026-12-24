@@ -19,7 +19,8 @@ import {
   submitDraft,
 } from "./plans.ts";
 import { createProject, listProjects, localPerson } from "./projects.ts";
-import { archivePlan, deletePlan } from "./removal.ts";
+import { archivePlan, deletePlan, deleteProject } from "./removal.ts";
+import { connectFolder } from "./repository.ts";
 import { searchPlans } from "./search.ts";
 import { openSigner, type Signer } from "./signing.ts";
 import { comments, revisions } from "./tables.ts";
@@ -118,6 +119,41 @@ test("plan.REMOVE.1: an approved plan is archived, allows no edits, and comes ba
   const { revisions: kept, threads } = await getPlan(db, planId);
   expect(kept[0]?.approvals).toHaveLength(1);
   expect(threads).toHaveLength(1);
+});
+
+test("project.REMOVE.1: a deleted project is hidden, and comes back with its ID", async () => {
+  await approveRevision(db, me, signer, revisionId);
+  await connectFolder(db, me, projectId, folder);
+  const agent: Actor = { kind: "agent", id: me.id };
+  expect(() => deleteProject(db, agent, projectId)).toThrow("Only a person");
+
+  await deleteProject(db, me, projectId);
+  expect(await listed()).toBeUndefined();
+  const found = await searchPlans(db, undefined, "");
+  expect(found.map((plan) => plan.planId)).not.toContain(planId);
+  const feature = { feature: "other", title: "O" };
+  for (const attempt of [
+    () => getPlan(db, planId),
+    () => getRevision(db, revisionId),
+    () => createPlan(db, me, projectId, feature),
+    () => start(),
+    () => replyToThread(db, me, threadId, "Hi"),
+    () => deleteProject(db, me, projectId),
+  ]) {
+    await expect(attempt()).rejects.toThrow();
+  }
+  const answer = await mayEdit(db, { projectId, branch: "b" }, "c");
+  expect(answer).toMatchObject({ allowed: false });
+  expect(answer.reason).toContain("was deleted");
+
+  // What "planner init" asks for when the project is not in the list.
+  const back = await createProject(db, me, "Folder name", projectId);
+  expect(back).toEqual({ id: projectId, name: "P" });
+  expect(await allowed()).toBe(true);
+  expect((await getPlan(db, planId)).revisions[0]?.approvals).toHaveLength(1);
+  await expect(createProject(db, me, "P", projectId)).rejects.toThrow(
+    "already exists",
+  );
 });
 
 test("plan.REMOVE.1: a deleted plan allows no edits, and agents cannot remove plans", async () => {

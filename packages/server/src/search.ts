@@ -1,7 +1,7 @@
 import { and, asc, eq, isNull } from "drizzle-orm";
 import type { Database } from "./database.ts";
 import { readPlan } from "./plans.ts";
-import { plans } from "./tables.ts";
+import { plans, projects } from "./tables.ts";
 
 const MOST = 10;
 
@@ -22,8 +22,10 @@ export async function searchPlans(
   const rows = await db
     .select({ id: plans.id })
     .from(plans)
+    .innerJoin(projects, eq(projects.id, plans.projectId))
     .where(
       and(
+        isNull(projects.deletedAt),
         isNull(plans.archivedAt),
         isNull(plans.deletedAt),
         projectId ? eq(plans.projectId, projectId) : undefined,

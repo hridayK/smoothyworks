@@ -29,6 +29,8 @@ export const projects = pgTable("projects", {
   id: id(),
   name: text().notNull(),
   createdAt: createdAt(),
+  // project.REMOVE.1
+  deletedAt: timestamp({ withTimezone: true }),
 });
 
 // trace.EXPORT.1

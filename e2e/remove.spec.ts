@@ -42,3 +42,30 @@ test("plan.REMOVE.1, canvas.HOME.1: the example is deleted, or archived and rest
   await expect(project.getByRole("link")).toContainText("Revision 1");
   await expect(project.getByText("Archived (1)")).toHaveCount(0);
 });
+
+test("project.REMOVE.1: a project is deleted after a warning", async ({
+  page,
+}) => {
+  const name = `Gone ${Date.now()}`;
+  await newProject(page, name);
+  await page.goto("/");
+  const project = page.getByRole("region", { name });
+  const questions: string[] = [];
+  page.on("dialog", (dialog) => {
+    questions.push(dialog.message());
+    return questions.length > 1 ? dialog.accept() : dialog.dismiss();
+  });
+  const remove = project.getByRole("button", {
+    name: `Delete project ${name}`,
+  });
+  await remove.click();
+  await expect(project).toBeVisible();
+  await remove.click();
+  await expect(project).toHaveCount(0);
+  expect(questions[0]).toContain("cannot be brought back in the app");
+  await page.reload();
+  await expect(
+    page.getByRole("button", { name: "Create project" }),
+  ).toBeVisible();
+  await expect(project).toHaveCount(0);
+});

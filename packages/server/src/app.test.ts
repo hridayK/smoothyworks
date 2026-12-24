@@ -592,6 +592,10 @@ const writes: Record<
     path: ({ token }) => `/api/local/tokens/${token}/revoke`,
     headers: local,
   },
+  "DELETE /api/projects/:id": {
+    action: "project.delete",
+    path: ({ project }) => `/api/projects/${project}`,
+  },
   "POST /api/tokens": {
     action: "token.create",
     path: () => "/api/tokens",

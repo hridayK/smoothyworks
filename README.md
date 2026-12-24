@@ -83,6 +83,8 @@ the code must do. Each step has an ID, such as `orders.EMAIL.1`.
 - **To see what changed** between two versions, press **Compare**.
 - **To remove a plan**, go to **All plans** and press **Delete**. A plan that was
   approved before can only be archived, and you can restore it later.
+- **To remove a project**, press **Delete** next to its name. Nothing changes in
+  your repository. Run `init` there again to bring the project back.
 - **To look up a word**, open the **Glossary**. Claude Code can suggest terms, and
   you decide which ones to keep.
 

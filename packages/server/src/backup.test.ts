@@ -130,7 +130,7 @@ test("backup.DATA.1: a backup from an earlier version is brought up to date", as
   const { db, close } = await openDatabase(target);
   try {
     const { tables } = await readBackup(db);
-    expect(tables.projects).toEqual([project]);
+    expect(tables.projects).toEqual([{ ...project, deleted_at: null }]);
     expect(tables.work).toEqual([]);
   } finally {
     await close();

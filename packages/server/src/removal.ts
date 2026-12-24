@@ -2,7 +2,15 @@ import { and, eq, isNull } from "drizzle-orm";
 import { type Actor, change } from "./audit.ts";
 import type { Database } from "./database.ts";
 import { conflict, forbidden, notFound } from "./problem.ts";
-import { approvals, drafts, plans, revisions, threads } from "./tables.ts";
+import { getProject } from "./projects.ts";
+import {
+  approvals,
+  drafts,
+  plans,
+  projects,
+  revisions,
+  threads,
+} from "./tables.ts";
 
 const archived = (feature: string) =>
   conflict(
@@ -22,6 +30,7 @@ async function findStored(db: Database, id: string) {
     .from(plans)
     .where(and(eq(plans.id, id), isNull(plans.deletedAt)));
   if (!plan) throw notFound("plan");
+  await getProject(db, plan.projectId); // Refuses a deleted project.
   return plan;
 }
 
@@ -87,6 +96,30 @@ export function deletePlan(db: Database, actor: Actor, planId: string) {
         projectId,
         planId,
         detail: { feature, title: draft.content.title },
+      },
+    };
+  });
+}
+
+// project.REMOVE.1
+/** Hides a project and everything in it. Every record is kept. */
+export function deleteProject(db: Database, actor: Actor, id: string) {
+  if (actor.kind !== "person") {
+    throw forbidden("Only a person can delete a project.");
+  }
+  return change(db, actor, async (tx) => {
+    const { name } = await getProject(tx, id);
+    await tx
+      .update(projects)
+      .set({ deletedAt: new Date() })
+      .where(eq(projects.id, id));
+    return {
+      result: { id },
+      event: {
+        action: "project.delete",
+        subjectId: id,
+        projectId: id,
+        detail: { name },
       },
     };
   });

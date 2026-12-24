@@ -68,6 +68,8 @@ export type PlanSummary = {
 export type ProjectSummary = {
   id: string;
   name: string;
+  /** Whether "planner init" connected a repository to it. */
+  connected: boolean;
   plans: PlanSummary[];
 };
 

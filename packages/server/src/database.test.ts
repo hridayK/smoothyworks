@@ -59,10 +59,11 @@ test("server.STORE.1: a database from the first version is brought up to date", 
   const id = await use(
     "upgrade",
     async (db) => {
-      const kept = await db
-        .insert(projects)
-        .values({ name: "Kept" })
-        .returning();
+      // Written as SQL, because the tables did not have every column yet.
+      const id = crypto.randomUUID();
+      await db.execute(
+        sql`INSERT INTO projects (id, name) VALUES (${id}, 'Kept')`,
+      );
       // An approval from before they were signed must not stop the update.
       await db.execute(sql`INSERT INTO people (name) VALUES ('P')`);
       await db.execute(sql`
@@ -74,15 +75,12 @@ test("server.STORE.1: a database from the first version is brought up to date", 
       await db.execute(sql`
         INSERT INTO approvals (revision_id, approver_id)
         SELECT revisions.id, people.id FROM revisions, people`);
-      return kept[0]?.id;
+      return id;
     },
     old,
   );
   const kept = await use("upgrade", (db) =>
-    db
-      .select()
-      .from(projects)
-      .where(eq(projects.id, id ?? "")),
+    db.select().from(projects).where(eq(projects.id, id)),
   );
   expect(kept[0]?.name).toBe("Kept");
 });

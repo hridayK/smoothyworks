@@ -1,11 +1,11 @@
-import type { EditAnswer } from "@planner/schema";
+import { type EditAnswer, PRODUCT_NAME } from "@planner/schema";
 import { and, desc, eq } from "drizzle-orm";
 import { type Actor, change } from "./audit.ts";
 import type { Database } from "./database.ts";
 import { createPlan, latest } from "./plans.ts";
 import { getProject } from "./projects.ts";
 import { planOfFeature } from "./removal.ts";
-import { plans, work } from "./tables.ts";
+import { plans, projects, work } from "./tables.ts";
 
 type Place = { projectId: string; branch: string };
 
@@ -96,6 +96,15 @@ export async function mayEdit(
   commit: string,
 ): Promise<EditAnswer> {
   const no = (reason: string) => ({ allowed: false, reason });
+  const [project] = await db
+    .select({ deletedAt: projects.deletedAt })
+    .from(projects)
+    .where(eq(projects.id, projectId));
+  if (project?.deletedAt) {
+    return no(
+      `The project of this repository was deleted in ${PRODUCT_NAME}. Stop and tell the person. They can bring it back by running "${PRODUCT_NAME} init" here, or stop using ${PRODUCT_NAME} by removing its hook from .claude/settings.local.json.`,
+    );
+  }
   const rows = await db
     .select({
       planId: work.planId,
