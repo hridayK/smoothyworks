@@ -12,6 +12,8 @@ export type Running = {
   url: string;
   /** Where the canvas is shown. */
   canvas: string;
+  /** Where other devices on the network can open it, if they can. */
+  network?: string;
   secret: string;
 };
 
@@ -54,9 +56,9 @@ async function answers(url: string): Promise<boolean> {
 export async function findRunning(folder: string): Promise<Running | null> {
   try {
     const owner: Owner = JSON.parse(await readFile(join(folder, FILE), "utf8"));
-    const { url, canvas, secret } = owner;
+    const { url, canvas, network, secret } = owner;
     if (!url || !canvas || !secret || !(await answers(url))) return null;
-    return { url, canvas, secret };
+    return { url, canvas, secret, ...(network && { network }) };
   } catch {
     return null;
   }

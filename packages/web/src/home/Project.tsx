@@ -81,8 +81,8 @@ export function Project({ project, attempt, onProblem }: ProjectProps) {
 
   return (
     <section aria-label={project.name} className="space-y-3">
-      <div className="flex items-center gap-2">
-        <h2 className="mr-auto truncate text-lg font-semibold">
+      <div className="flex items-center gap-2 max-md:flex-wrap">
+        <h2 className="mr-auto truncate max-md:w-full text-lg font-semibold">
           {project.name}
         </h2>
         <Button onClick={() => setOpen(open === "rename" ? null : "rename")}>
@@ -125,7 +125,7 @@ export function Project({ project, attempt, onProblem }: ProjectProps) {
             <li key={plan.id} className="flex items-center gap-2 pr-3">
               <Link
                 to={planPath(plan.id)}
-                className="flex min-w-0 flex-1 items-baseline gap-3 px-4 py-3 hover:bg-hover"
+                className="flex min-w-0 flex-1 items-baseline gap-3 px-4 py-3 hover:bg-hover max-md:flex-col max-md:gap-0.5"
               >
                 <span className="font-medium">{plan.title}</span>
                 <span className="mr-auto font-mono text-xs text-muted">

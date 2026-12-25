@@ -49,7 +49,7 @@ export function Outline({ plan, selected, onSelect }: OutlineProps) {
   return (
     <nav
       aria-label="Outline"
-      className="flex w-72 shrink-0 flex-col border-r border-line"
+      className="flex w-72 shrink-0 phone:shrink flex-col border-r border-line"
     >
       <div className="p-3">
         <input

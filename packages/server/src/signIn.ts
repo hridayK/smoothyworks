@@ -2,25 +2,39 @@ import { and, eq, gt } from "drizzle-orm";
 import { type Actor, change } from "./audit.ts";
 import type { Database } from "./database.ts";
 import { Problem } from "./problem.ts";
-import { hashSecret, newSecret } from "./secrets.ts";
+import { hashSecret, newCode, newSecret } from "./secrets.ts";
 import { sessions } from "./tables.ts";
 
 export const SESSION_DAYS = 30;
+export const SHORT_LINK_MINUTES = 10;
 
 // auth.PERSON.1
 /** Links that sign a browser in once. They are forgotten on restart. */
 export class SignInLinks {
-  #unused = new Set<string>();
+  /** When each link stops working, by the hash of its token. */
+  #unused = new Map<string, number>();
 
   create(): string {
     const token = newSecret();
-    this.#unused.add(hashSecret(token));
+    this.#unused.set(hashSecret(token), Number.POSITIVE_INFINITY);
+    return token;
+  }
+
+  // server.LAN.1
+  /** A link that can be typed. It is easier to guess, so it expires. */
+  createShort(): string {
+    const token = newCode();
+    const expires = Date.now() + SHORT_LINK_MINUTES * 60 * 1000;
+    this.#unused.set(hashSecret(token), expires);
     return token;
   }
 
   /** Takes the link out of use. Returns false if it was not usable. */
   use(token: string): boolean {
-    return this.#unused.delete(hashSecret(token));
+    const hash = hashSecret(token);
+    const expires = this.#unused.get(hash) ?? 0;
+    this.#unused.delete(hash);
+    return Date.now() < expires;
   }
 }
 

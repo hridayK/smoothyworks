@@ -23,6 +23,7 @@ import {
   updateStep,
 } from "../edit/edits.ts";
 import { Explained } from "../glossary/Explained.tsx";
+import { newId } from "../newId.ts";
 import type { Target } from "../target.ts";
 import { CodeTrace, RepositoryInfo } from "../trace/CodeTrace.tsx";
 import { Button, Choice, Field } from "../ui.tsx";
@@ -46,7 +47,7 @@ export function Details(props: DetailsProps) {
   return (
     <aside
       aria-label="Details"
-      className="w-80 shrink-0 space-y-5 overflow-y-auto border-l border-line p-4"
+      className="w-80 shrink-0 phone:shrink space-y-5 overflow-y-auto border-l border-line p-4"
       key={selected ? `${selected.kind}:${selected.id}` : "plan"}
     >
       <Content {...props} />
@@ -121,7 +122,7 @@ function Content({
             ]}
             onChange={(to) => {
               if (!to) return;
-              const id = `link-${crypto.randomUUID()}`;
+              const id = `link-${newId()}`;
               onEdit((p) => addLink(p, id, node.id, to));
               onSelect({ kind: "link", id });
             }}

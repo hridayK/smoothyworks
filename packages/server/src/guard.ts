@@ -7,7 +7,11 @@ import type { Database } from "./database.ts";
 import { forbidden, Problem } from "./problem.ts";
 import { findSession, signedOut } from "./signIn.ts";
 
-export type Env = { Variables: { actor: Actor } };
+export type Env = {
+  Variables: { actor: Actor };
+  /** Set by the server that listens on the network, never by a caller. */
+  Bindings: { fromNetwork?: boolean };
+};
 
 export const SESSION_COOKIE = `${PRODUCT_NAME}_session`;
 
@@ -34,6 +38,17 @@ export function onlyLocal(hosts: () => readonly string[]): MiddlewareHandler {
     await next();
   };
 }
+
+// server.LAN.1
+/** Keeps what only this computer needs away from the network. */
+export const notFromNetwork: MiddlewareHandler<Env> = async (c, next) => {
+  if (c.env?.fromNetwork) {
+    throw forbidden(
+      `This only works on the computer that runs ${PRODUCT_NAME}.`,
+    );
+  }
+  await next();
+};
 
 const bearerOf = (c: Context) =>
   c.req.header("authorization")?.match(/^Bearer (.+)$/i)?.[1];

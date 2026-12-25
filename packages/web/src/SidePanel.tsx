@@ -1,10 +1,13 @@
 import { PRODUCT_NAME } from "@planner/schema";
 import { type ReactNode, useState } from "react";
+import { useNarrow } from "./narrow.ts";
 
 /** Remembers in this browser whether a panel is open. */
 export function usePanel(name: string) {
+  const narrow = useNarrow();
   const key = `${PRODUCT_NAME}.panel.${name}`;
   const [open, setOpen] = useState(() => {
+    if (narrow) return false;
     try {
       return localStorage.getItem(key) !== "closed";
     } catch {
@@ -13,6 +16,7 @@ export function usePanel(name: string) {
   });
   function change(next: boolean) {
     setOpen(next);
+    if (narrow) return; // There it opens and closes all the time.
     try {
       localStorage.setItem(key, next ? "open" : "closed");
     } catch {
@@ -27,6 +31,8 @@ type SidePanelProps = {
   /** What is in it, such as "outline". */
   label: string;
   open: boolean;
+  /** The other panel is open, which hides this one on a phone. */
+  covered: boolean;
   onChange: (open: boolean) => void;
   children: ReactNode;
 };
@@ -37,22 +43,33 @@ export function SidePanel({
   side,
   label,
   open,
+  covered,
   onChange,
   children,
 }: SidePanelProps) {
   const name = `${open ? "Hide" : "Show"} ${label}`;
   const pointsLeft = (side === "left") === open;
   return (
-    <div className="relative flex shrink-0">
+    <div
+      className={`relative flex shrink-0 phone:absolute phone:inset-y-0 phone:z-20 phone:bg-page ${
+        side === "left" ? "phone:left-0" : "phone:right-0"
+      } ${covered ? "phone:hidden" : ""}`}
+    >
       {/* Only hidden, so a search or a half-written comment is not lost. */}
-      <div className={open ? "flex" : "hidden"}>{children}</div>
+      <div
+        className={open ? "flex phone:max-w-[calc(100vw-2.5rem)]" : "hidden"}
+      >
+        {children}
+      </div>
       <button
         type="button"
         aria-expanded={open}
         aria-label={name}
         title={name}
         className={`absolute top-3 z-10 flex size-8 items-center justify-center rounded-md border border-control bg-surface hover:bg-hover ${
-          side === "left" ? "left-full ml-3" : "right-full mr-3"
+          side === "left"
+            ? "left-full ml-3 phone:ml-1"
+            : "right-full mr-3 phone:mr-1"
         }`}
         onClick={() => onChange(!open)}
       >

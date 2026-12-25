@@ -4,11 +4,16 @@ import { text } from "node:stream/consumers";
 import { fileURLToPath } from "node:url";
 import type { AgentToken } from "@planner/schema";
 import { PRODUCT_NAME } from "@planner/schema/product";
-import { AlreadyRunning, DEFAULT_PORT, dataFolder } from "@planner/server";
+import {
+  AlreadyRunning,
+  DEFAULT_PORT,
+  dataFolder,
+  networkAddress,
+} from "@planner/server";
 import { Command, InvalidArgumentError } from "commander";
 import type { BackupOptions } from "./backup.ts";
 import type { CheckCommand } from "./check.ts";
-import { ask, signInLink } from "./local.ts";
+import { ask, phoneLink, signInLink } from "./local.ts";
 
 const webFolder = fileURLToPath(new URL("../../web/dist", import.meta.url));
 
@@ -20,6 +25,12 @@ function toPort(value: string): number {
   return port;
 }
 
+type StartCommand = {
+  port: number;
+  canvasAt?: string;
+  lan?: string | true;
+};
+
 const program = new Command(PRODUCT_NAME).description(
   "A visual planner for coding agents.",
 );
@@ -27,6 +38,13 @@ const program = new Command(PRODUCT_NAME).description(
 async function printLink() {
   console.log("\nOpen this link to sign in. It works once:");
   console.log(`  ${await signInLink()}\n`);
+  const phone = await phoneLink();
+  if (phone) {
+    console.log("On your phone, in the same network, type this address.");
+    console.log("It works once, within 10 minutes:");
+    console.log(`  ${phone}\n`);
+  }
+  return phone;
 }
 
 // server.START.1, auth.PERSON.1
@@ -38,15 +56,23 @@ program
     "--canvas-at <host>",
     "the canvas is served at this address instead, while developing",
   )
-  .action(async (options: { port: number; canvasAt?: string }) => {
+  .option(
+    "--lan [address]",
+    "also let devices on your private network open it, such as your phone",
+  )
+  .action(async (options: StartCommand) => {
     if (!options.canvasAt && !existsSync(webFolder)) {
       program.error('The canvas is not built yet. Run "pnpm build" first.');
     }
     try {
+      const lan = options.lan;
+      const network =
+        lan && (await networkAddress(lan === true ? undefined : lan));
       const { start } = await import("@planner/server/start");
       const server = await start({
         folder: dataFolder(),
         port: options.port,
+        ...(network && { network }),
         ...(options.canvasAt
           ? { canvasHost: options.canvasAt }
           : { webFolder }),
@@ -59,11 +85,20 @@ program
       }
       console.log(`${PRODUCT_NAME} is running at ${server.url}`);
       await printLink();
+      if (network) {
+        console.log(
+          "The connection to your phone is not encrypted. Only use --lan on a network you trust.",
+        );
+      }
       console.log("Press Ctrl+C to stop.");
     } catch (error) {
       if (error instanceof AlreadyRunning) {
         console.log(error.message);
-        return printLink();
+        const phone = await printLink();
+        if (options.lan && !phone) {
+          console.log("To use --lan, stop it first and start it again.");
+        }
+        return;
       }
       if ((error as NodeJS.ErrnoException).code === "EADDRINUSE") {
         program.error(

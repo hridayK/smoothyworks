@@ -34,3 +34,15 @@ export async function signInLink(): Promise<string> {
   );
   return running.canvas + signInPath(answer.token);
 }
+
+// server.LAN.1
+/** The same for another device, or null when the network is closed. */
+export async function phoneLink(): Promise<string | null> {
+  const running = await findRunning(dataFolder());
+  if (!running?.network) return null;
+  const { answer } = await ask<{ token: string }>(
+    "POST",
+    "/sign-in-link?for=phone",
+  );
+  return running.network + signInPath(answer.token);
+}
