@@ -88,8 +88,8 @@ function Differences({ before, after }: { before: Plan; after: Plan }) {
   const [selected, setSelected] = useState<Target | null>(null);
   const [focus, setFocus] = useState<Target | null>(null);
   return (
-    <div className="flex min-h-0 flex-1">
-      <main className="min-w-0 flex-1">
+    <div className="flex min-h-0 flex-1 max-md:flex-col">
+      <main className="min-h-0 min-w-0 flex-1">
         <PlanCanvas
           plan={merged}
           threads={[]}
@@ -104,7 +104,7 @@ function Differences({ before, after }: { before: Plan; after: Plan }) {
       </main>
       <aside
         aria-label="Changes"
-        className="w-96 shrink-0 space-y-4 overflow-y-auto border-l border-line p-4"
+        className="w-96 shrink-0 space-y-4 overflow-y-auto border-l border-line p-4 max-md:h-1/2 max-md:w-full max-md:border-t max-md:border-l-0"
       >
         <h2 className="font-semibold">
           {changes.length === 1 ? "1 change" : `${changes.length} changes`}

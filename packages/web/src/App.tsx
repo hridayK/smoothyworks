@@ -5,6 +5,7 @@ import { api, isSignedOut, messageOf } from "./api.ts";
 import { Editor } from "./Editor.tsx";
 import { leftBehind } from "./edit/draftSaver.ts";
 import { Home } from "./home/Home.tsx";
+import { newId } from "./newId.ts";
 import { usePath } from "./route.ts";
 import { SignedOut, SignIn } from "./SignIn.tsx";
 import { Link } from "./ui.tsx";
@@ -31,7 +32,7 @@ function PlanPage({ id }: { id: string }) {
   const [loads, setLoads] = useState(0);
   // Each visit asks for itself. A slow answer to an earlier visit can be from
   // before the last edit.
-  const [visit] = useState(() => crypto.randomUUID());
+  const [visit] = useState(() => newId());
   const { data, error, refetch } = useQuery({
     queryKey: ["plan", id, visit],
     queryFn: async () => {

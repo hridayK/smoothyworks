@@ -11,6 +11,7 @@ import {
 } from "@xyflow/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { openCount } from "../comments/threads.ts";
+import { useNarrow } from "../narrow.ts";
 import { isTarget, type Target } from "../target.ts";
 import { makeRoom, type Point, positionsOf } from "./layout.ts";
 import { type PlanFlowEdge, PlanLinkLine } from "./PlanLinkLine.tsx";
@@ -71,7 +72,8 @@ export function PlanCanvas({
   changes = NO_CHANGES,
   traces,
 }: PlanCanvasProps) {
-  const editable = changes === NO_CHANGES;
+  // A finger that moves the canvas would often move a node instead.
+  const editable = !useNarrow() && changes === NO_CHANGES;
   const flow = useReactFlow();
   const [sizes, setSizes] = useState<Record<string, Size>>({});
 

@@ -30,6 +30,8 @@ import {
 import { useHistory } from "./edit/history.ts";
 import { GlossaryProvider } from "./glossary/Explained.tsx";
 import { GlossaryPanel } from "./glossary/GlossaryPanel.tsx";
+import { useNarrow } from "./narrow.ts";
+import { newId } from "./newId.ts";
 import { Outline } from "./outline/Outline.tsx";
 import { download } from "./planFiles.ts";
 import { planText } from "./planText.ts";
@@ -94,6 +96,7 @@ export function Editor({ view, onReload }: EditorProps) {
   const [asText, setAsText] = useState(false);
   const [showGlossary, setShowGlossary] = useState(false);
   const [comparing, setComparing] = useState(false);
+  const narrow = useNarrow();
   const [outlineOpen, setOutlineOpen] = usePanel("outline");
   const [sideOpen, setSideOpen] = usePanel("details");
   const canCompare = view.revisions.length > (view.changed ? 0 : 1);
@@ -133,7 +136,7 @@ export function Editor({ view, onReload }: EditorProps) {
       x: box.x + box.width / 2,
       y: box.y + box.height / 2,
     });
-    const id = `node-${crypto.randomUUID()}`;
+    const id = `node-${newId()}`;
     const at = {
       x: centre.x - NODE_WIDTH / 2,
       y: centre.y - NODE_HEIGHT / 2,
@@ -254,9 +257,22 @@ export function Editor({ view, onReload }: EditorProps) {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [comparing, selected, edit, undo, redo]);
 
+  // canvas.PHONE.1
+  /** On a phone the panels cover the canvas, so one opens only when needed. */
+  function select(target: Target | null) {
+    setSelected(target);
+    if (!narrow) return;
+    setShowGlossary(false);
+    setSideOpen(target !== null);
+  }
+  function fromOutline(target: Target) {
+    goTo(target);
+    if (narrow) setOutlineOpen(false);
+  }
+
   return (
     <div className="flex h-full flex-col bg-page text-ink">
-      <header className="flex items-center gap-2 border-b border-line px-4 py-2">
+      <header className="flex flex-wrap items-center gap-2 md:flex-nowrap border-b border-line px-4 py-2">
         {/* canvas.HOME.2 */}
         <Link
           to="/"
@@ -274,26 +290,45 @@ export function Editor({ view, onReload }: EditorProps) {
             <path d="M19 12H5M11 6l-6 6 6 6" />
           </svg>
         </Link>
-        <div className="mr-auto min-w-0">
+        <div className="mr-auto min-w-0 max-md:w-[calc(100%-3.5rem)]">
           <h1 className="truncate font-semibold">{plan.title}</h1>
           <p className="truncate text-xs text-muted">
             {revisionLabel(view)} ·{" "}
             <span role="status">{SAVE_LABEL[saving]}</span>
           </p>
         </div>
-        <Button onClick={undo} disabled={comparing || !history.canUndo}>
+        <Button
+          className="max-md:hidden"
+          onClick={undo}
+          disabled={comparing || !history.canUndo}
+        >
           Undo
         </Button>
-        <Button onClick={redo} disabled={comparing || !history.canRedo}>
+        <Button
+          className="max-md:hidden"
+          onClick={redo}
+          disabled={comparing || !history.canRedo}
+        >
           Redo
         </Button>
-        <Button onClick={addAtCentre} disabled={asText || comparing}>
+        <Button
+          className="max-md:hidden"
+          onClick={addAtCentre}
+          disabled={asText || comparing}
+        >
           Add node
         </Button>
-        <Button onClick={tidy} disabled={asText || comparing}>
+        <Button
+          className="max-md:hidden"
+          onClick={tidy}
+          disabled={asText || comparing}
+        >
           Tidy
         </Button>
-        <Button onClick={() => download({ plan, comments: threads })}>
+        <Button
+          className="max-md:hidden"
+          onClick={() => download({ plan, comments: threads })}
+        >
           Export
         </Button>
         <Button onClick={() => setAsText(!asText)} disabled={comparing}>
@@ -382,7 +417,7 @@ export function Editor({ view, onReload }: EditorProps) {
       {request && (
         <section
           aria-label="Changes requested"
-          className="flex items-center gap-4 border-b border-line bg-changed px-4 py-2 text-sm text-on-changed"
+          className="flex items-center gap-4 border-b border-line bg-changed max-md:flex-wrap px-4 py-2 text-sm text-on-changed"
         >
           <p className="mr-auto line-clamp-3 whitespace-pre-wrap">
             <span className="font-semibold">You asked for changes:</span>{" "}
@@ -412,27 +447,27 @@ export function Editor({ view, onReload }: EditorProps) {
         </main>
       ) : (
         <GlossaryProvider terms={terms}>
-          <div className="flex min-h-0 flex-1">
+          <div className="relative flex min-h-0 flex-1">
             <SidePanel
               side="left"
               label="outline"
               open={outlineOpen}
               onChange={setOutlineOpen}
             >
-              <Outline plan={plan} selected={selected} onSelect={goTo} />
+              <Outline plan={plan} selected={selected} onSelect={fromOutline} />
             </SidePanel>
             <main className="min-w-0 flex-1">
               <PlanCanvas
                 plan={plan}
                 threads={threads}
                 selected={selected}
-                onSelect={setSelected}
+                onSelect={select}
                 traces={trace?.steps}
                 focus={focus}
                 onMove={(id, to) => edit((now) => moveNode(now, id, to))}
                 canConnect={(from, to) => canConnect(plan, from, to)}
                 onConnect={(from, to) => {
-                  const id = `link-${crypto.randomUUID()}`;
+                  const id = `link-${newId()}`;
                   edit((now) => addLink(now, id, from, to));
                   setSelected({ kind: "link", id });
                 }}

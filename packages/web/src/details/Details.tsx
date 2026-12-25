@@ -23,6 +23,7 @@ import {
   updateStep,
 } from "../edit/edits.ts";
 import { Explained } from "../glossary/Explained.tsx";
+import { newId } from "../newId.ts";
 import type { Target } from "../target.ts";
 import { CodeTrace, RepositoryInfo } from "../trace/CodeTrace.tsx";
 import { Button, Choice, Field } from "../ui.tsx";
@@ -121,7 +122,7 @@ function Content({
             ]}
             onChange={(to) => {
               if (!to) return;
-              const id = `link-${crypto.randomUUID()}`;
+              const id = `link-${newId()}`;
               onEdit((p) => addLink(p, id, node.id, to));
               onSelect({ kind: "link", id });
             }}

@@ -1,10 +1,13 @@
 import { PRODUCT_NAME } from "@planner/schema";
 import { type ReactNode, useState } from "react";
+import { useNarrow } from "./narrow.ts";
 
 /** Remembers in this browser whether a panel is open. */
 export function usePanel(name: string) {
+  const narrow = useNarrow();
   const key = `${PRODUCT_NAME}.panel.${name}`;
   const [open, setOpen] = useState(() => {
+    if (narrow) return false;
     try {
       return localStorage.getItem(key) !== "closed";
     } catch {
@@ -13,6 +16,7 @@ export function usePanel(name: string) {
   });
   function change(next: boolean) {
     setOpen(next);
+    if (narrow) return; // There it opens and closes all the time.
     try {
       localStorage.setItem(key, next ? "open" : "closed");
     } catch {
@@ -43,7 +47,11 @@ export function SidePanel({
   const name = `${open ? "Hide" : "Show"} ${label}`;
   const pointsLeft = (side === "left") === open;
   return (
-    <div className="relative flex shrink-0">
+    <div
+      className={`relative flex shrink-0 max-md:absolute max-md:inset-y-0 max-md:z-20 max-md:bg-page ${
+        side === "left" ? "max-md:left-0" : "max-md:right-0"
+      }`}
+    >
       {/* Only hidden, so a search or a half-written comment is not lost. */}
       <div className={open ? "flex" : "hidden"}>{children}</div>
       <button
@@ -52,7 +60,9 @@ export function SidePanel({
         aria-label={name}
         title={name}
         className={`absolute top-3 z-10 flex size-8 items-center justify-center rounded-md border border-control bg-surface hover:bg-hover ${
-          side === "left" ? "left-full ml-3" : "right-full mr-3"
+          side === "left"
+            ? "left-full ml-3 max-md:ml-1"
+            : "right-full mr-3 max-md:mr-1"
         }`}
         onClick={() => onChange(!open)}
       >
