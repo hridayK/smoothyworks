@@ -30,6 +30,7 @@ import {
 import { useHistory } from "./edit/history.ts";
 import { GlossaryProvider } from "./glossary/Explained.tsx";
 import { GlossaryPanel } from "./glossary/GlossaryPanel.tsx";
+import { MoreMenu } from "./MoreMenu.tsx";
 import { useNarrow } from "./narrow.ts";
 import { newId } from "./newId.ts";
 import { Outline } from "./outline/Outline.tsx";
@@ -270,9 +271,41 @@ export function Editor({ view, onReload }: EditorProps) {
     if (narrow) setOutlineOpen(false);
   }
 
+  const textButton = (
+    <Button onClick={() => setAsText(!asText)} disabled={comparing}>
+      {asText ? "Show graph" : "Show text"}
+    </Button>
+  );
+  const glossaryButton = (
+    <Button
+      aria-pressed={showGlossary && sideOpen}
+      disabled={asText || comparing}
+      onClick={() => {
+        // Also opens the panel it is in, when that is hidden.
+        setShowGlossary(!sideOpen || !showGlossary);
+        setSideOpen(true);
+      }}
+    >
+      Glossary
+      {suggestions.length > 0 && `, ${suggestions.length} suggested`}
+    </Button>
+  );
+  const compareButton = view.revisions.length > 0 && (
+    <Button
+      aria-pressed={comparing}
+      disabled={!comparing && !canCompare}
+      onClick={() => setComparing(!comparing)}
+    >
+      Compare
+    </Button>
+  );
+  const discardButton = view.changed && view.revisions.length > 0 && (
+    <Button onClick={discard}>Discard edits</Button>
+  );
+
   return (
     <div className="flex h-full flex-col bg-page text-ink">
-      <header className="flex items-center gap-2 max-lg:flex-wrap border-b border-line px-4 py-2">
+      <header className="flex items-center gap-2 max-lg:flex-wrap border-b border-line px-4 py-2 max-md:[&>button:not([popovertarget])]:flex-auto max-md:[&>button]:px-2 max-md:[&>button]:whitespace-nowrap">
         {/* canvas.HOME.2 */}
         <Link
           to="/"
@@ -290,7 +323,7 @@ export function Editor({ view, onReload }: EditorProps) {
             <path d="M19 12H5M11 6l-6 6 6 6" />
           </svg>
         </Link>
-        <div className="mr-auto min-w-0 max-md:w-[calc(100%-3.5rem)]">
+        <div className="mr-auto min-w-0 max-md:w-[calc(100%-6rem)]">
           <h1 className="truncate font-semibold">{plan.title}</h1>
           <p className="truncate text-xs text-muted">
             {revisionLabel(view)} ·{" "}
@@ -331,32 +364,26 @@ export function Editor({ view, onReload }: EditorProps) {
         >
           Export
         </Button>
-        <Button onClick={() => setAsText(!asText)} disabled={comparing}>
-          {asText ? "Show graph" : "Show text"}
-        </Button>
-        <Button
-          aria-pressed={showGlossary && sideOpen}
-          disabled={asText || comparing}
-          onClick={() => {
-            // Also opens the panel it is in, when that is hidden.
-            setShowGlossary(!sideOpen || !showGlossary);
-            setSideOpen(true);
-          }}
-        >
-          Glossary
-          {suggestions.length > 0 && `, ${suggestions.length} suggested`}
-        </Button>
-        {view.revisions.length > 0 && (
-          <Button
-            aria-pressed={comparing}
-            disabled={!comparing && !canCompare}
-            onClick={() => setComparing(!comparing)}
-          >
-            Compare
-          </Button>
-        )}
-        {view.changed && view.revisions.length > 0 && (
-          <Button onClick={discard}>Discard edits</Button>
+        {narrow ? (
+          <>
+            <MoreMenu>
+              {!asText && textButton}
+              {glossaryButton}
+              {!comparing && compareButton}
+              {discardButton}
+              <ThemePicker />
+            </MoreMenu>
+            {/* The way back to the graph stays in sight. */}
+            {asText && textButton}
+            {comparing && compareButton}
+          </>
+        ) : (
+          <>
+            {textButton}
+            {glossaryButton}
+            {compareButton}
+            {discardButton}
+          </>
         )}
         {(view.changed || !newest) && <Button onClick={submit}>Submit</Button>}
         {canApprove && (
@@ -380,7 +407,7 @@ export function Editor({ view, onReload }: EditorProps) {
             Save to repository
           </Button>
         )}
-        <ThemePicker />
+        {!narrow && <ThemePicker />}
       </header>
       {saving === "conflict" && (
         <Alert message="This plan was changed somewhere else after you opened it. Your edits since then are not saved.">
