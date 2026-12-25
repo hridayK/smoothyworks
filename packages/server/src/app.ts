@@ -26,6 +26,7 @@ import {
   agentsOnlyRead,
   authenticate,
   type Env,
+  notFromNetwork,
   onlyLocal,
   SESSION_COOKIE,
 } from "./guard.ts";
@@ -111,6 +112,9 @@ export function createApp({ db, personId, hosts, secret, signer }: AppOptions) {
   const local: Actor = { kind: "person", id: personId };
 
   app.use("*", onlyLocal(hosts));
+  app.use("/mcp", notFromNetwork);
+  app.use("/api/local/*", notFromNetwork);
+  app.post("/api/tokens", notFromNetwork);
 
   app.onError((error, c) => {
     if (error instanceof Problem) return c.json(error.body, error.status);
@@ -151,7 +155,8 @@ export function createApp({ db, personId, hosts, secret, signer }: AppOptions) {
     await next();
   });
   app.post("/api/local/sign-in-link", async (c) => {
-    const token = links.create();
+    const phone = c.req.query("for") === "phone";
+    const token = phone ? links.createShort() : links.create();
     return c.json(
       await change(db, local, async () => ({
         result: { token },

@@ -29,6 +29,22 @@ Open the link it prints. The link works once and keeps that browser signed in
 for 30 days. Run `pnpm start` again for a new link. The server can only be
 reached from your own computer.
 
+**To review plans on your phone**, stop the server and start it with:
+
+```sh
+pnpm start --lan
+```
+
+It also prints a short address. Type it on your phone, in the same Wi-Fi, within
+10 minutes. It works once and keeps the phone signed in for 30 days. If Windows
+asks, allow Node.js on private networks only. When several networks are found,
+choose one with `--lan 192.168.1.5`.
+
+The connection to your phone is not encrypted, so someone on the same network
+could read it and act as you in the planner. Only use `--lan` on a network you
+trust. Agents, command line routes and new tokens keep working only on your
+computer.
+
 To look around first, create a project, press **Import** and choose
 `examples/notifications.json` from this repository.
 
