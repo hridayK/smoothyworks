@@ -272,7 +272,7 @@ export function Editor({ view, onReload }: EditorProps) {
 
   return (
     <div className="flex h-full flex-col bg-page text-ink">
-      <header className="flex flex-wrap items-center gap-2 md:flex-nowrap border-b border-line px-4 py-2">
+      <header className="flex items-center gap-2 max-lg:flex-wrap border-b border-line px-4 py-2">
         {/* canvas.HOME.2 */}
         <Link
           to="/"
@@ -298,35 +298,35 @@ export function Editor({ view, onReload }: EditorProps) {
           </p>
         </div>
         <Button
-          className="max-md:hidden"
+          className="phone:hidden"
           onClick={undo}
           disabled={comparing || !history.canUndo}
         >
           Undo
         </Button>
         <Button
-          className="max-md:hidden"
+          className="phone:hidden"
           onClick={redo}
           disabled={comparing || !history.canRedo}
         >
           Redo
         </Button>
         <Button
-          className="max-md:hidden"
+          className="phone:hidden"
           onClick={addAtCentre}
           disabled={asText || comparing}
         >
           Add node
         </Button>
         <Button
-          className="max-md:hidden"
+          className="phone:hidden"
           onClick={tidy}
           disabled={asText || comparing}
         >
           Tidy
         </Button>
         <Button
-          className="max-md:hidden"
+          className="phone:hidden"
           onClick={() => download({ plan, comments: threads })}
         >
           Export
@@ -451,6 +451,7 @@ export function Editor({ view, onReload }: EditorProps) {
             <SidePanel
               side="left"
               label="outline"
+              covered={sideOpen}
               open={outlineOpen}
               onChange={setOutlineOpen}
             >
@@ -476,6 +477,7 @@ export function Editor({ view, onReload }: EditorProps) {
             <SidePanel
               side="right"
               label="side panel"
+              covered={outlineOpen && !sideOpen}
               open={sideOpen}
               onChange={setSideOpen}
             >

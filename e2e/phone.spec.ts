@@ -45,3 +45,53 @@ test("canvas.PHONE.1: a plan can be read, commented on and approved on a phone",
   await expect(page.getByText("Tokens can only be made")).toBeVisible();
   expect(await fits()).toBe(true);
 });
+
+for (const [width, height] of [
+  [320, 568],
+  [844, 390],
+  [820, 1180],
+] as const) {
+  test(`canvas.PHONE.1: every button can be reached at ${width} by ${height}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    page.on("dialog", (dialog) => dialog.accept());
+    const button = (name: string) =>
+      page.getByRole("button", { name, exact: true });
+    const outside = () =>
+      page.evaluate(() =>
+        [...document.querySelectorAll("button, input, textarea, select")]
+          .filter((element) => !element.closest(".react-flow"))
+          .filter((element) => {
+            const { left, right, width } = element.getBoundingClientRect();
+            return width > 0 && (left < 0 || right > innerWidth);
+          })
+          .map((element) => element.outerHTML.slice(0, 80)),
+      );
+    const small = width < 768 || height < 480;
+
+    await open(page);
+    expect(await outside()).toEqual([]);
+    await button("Submit").tap();
+    await nodes(page).first().tap();
+    const title = page.getByLabel("Title");
+    await title.fill("New API");
+    await title.blur(); // An edit is saved when the box is left.
+    if (small) {
+      await expect(title).toHaveCSS("font-size", "16px");
+      await expect(button("Show outline")).toBeHidden();
+    }
+    expect(await outside()).toEqual([]);
+    if (small) await button("Hide side panel").tap();
+    await expect(button("Discard edits")).toBeVisible();
+    await button("Show text").tap();
+    expect(await outside()).toEqual([]);
+    await button("Show graph").tap();
+    await button("Compare").tap();
+    await expect(page.getByText("1 change", { exact: true })).toBeVisible();
+    expect(await outside()).toEqual([]);
+    await page.goto("/");
+    await button("New plan").first().tap();
+    expect(await outside()).toEqual([]);
+  });
+}

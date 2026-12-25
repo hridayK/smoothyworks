@@ -43,7 +43,7 @@ export function GlossaryPanel({
   return (
     <aside
       aria-label="Glossary"
-      className="w-80 shrink-0 space-y-4 overflow-y-auto border-l border-line p-4"
+      className="w-80 shrink-0 phone:shrink space-y-4 overflow-y-auto border-l border-line p-4"
     >
       <div className="flex items-center justify-between">
         <h2 className="font-semibold">Glossary</h2>

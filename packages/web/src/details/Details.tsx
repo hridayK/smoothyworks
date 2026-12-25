@@ -47,7 +47,7 @@ export function Details(props: DetailsProps) {
   return (
     <aside
       aria-label="Details"
-      className="w-80 shrink-0 space-y-5 overflow-y-auto border-l border-line p-4"
+      className="w-80 shrink-0 phone:shrink space-y-5 overflow-y-auto border-l border-line p-4"
       key={selected ? `${selected.kind}:${selected.id}` : "plan"}
     >
       <Content {...props} />

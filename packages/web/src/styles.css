@@ -2,11 +2,19 @@
 @import "tailwindcss";
 @import "./theme/themes.css";
 
+/* A phone, also when it is held sideways. narrow.ts uses the same sizes. */
+@custom-variant phone {
+  @media (width < 48rem), (height < 30rem) {
+    @slot;
+  }
+}
+
 @layer base {
   html,
   body,
   #root {
-    height: 100%;
+    /* Unlike 100%, this leaves room for the bars of a phone browser. */
+    height: 100dvh;
   }
 
   body {
@@ -48,5 +56,14 @@
 
   .react-flow__attribution a {
     color: var(--muted);
+  }
+}
+
+/* An iPhone zooms in when the text of a box is smaller than this. */
+@variant phone {
+  input,
+  textarea,
+  select {
+    font-size: 1rem;
   }
 }

@@ -31,6 +31,8 @@ type SidePanelProps = {
   /** What is in it, such as "outline". */
   label: string;
   open: boolean;
+  /** The other panel is open, which hides this one on a phone. */
+  covered: boolean;
   onChange: (open: boolean) => void;
   children: ReactNode;
 };
@@ -41,6 +43,7 @@ export function SidePanel({
   side,
   label,
   open,
+  covered,
   onChange,
   children,
 }: SidePanelProps) {
@@ -48,12 +51,16 @@ export function SidePanel({
   const pointsLeft = (side === "left") === open;
   return (
     <div
-      className={`relative flex shrink-0 max-md:absolute max-md:inset-y-0 max-md:z-20 max-md:bg-page ${
-        side === "left" ? "max-md:left-0" : "max-md:right-0"
-      }`}
+      className={`relative flex shrink-0 phone:absolute phone:inset-y-0 phone:z-20 phone:bg-page ${
+        side === "left" ? "phone:left-0" : "phone:right-0"
+      } ${covered ? "phone:hidden" : ""}`}
     >
       {/* Only hidden, so a search or a half-written comment is not lost. */}
-      <div className={open ? "flex" : "hidden"}>{children}</div>
+      <div
+        className={open ? "flex phone:max-w-[calc(100vw-2.5rem)]" : "hidden"}
+      >
+        {children}
+      </div>
       <button
         type="button"
         aria-expanded={open}
@@ -61,8 +68,8 @@ export function SidePanel({
         title={name}
         className={`absolute top-3 z-10 flex size-8 items-center justify-center rounded-md border border-control bg-surface hover:bg-hover ${
           side === "left"
-            ? "left-full ml-3 max-md:ml-1"
-            : "right-full mr-3 max-md:mr-1"
+            ? "left-full ml-3 phone:ml-1"
+            : "right-full mr-3 phone:mr-1"
         }`}
         onClick={() => onChange(!open)}
       >
